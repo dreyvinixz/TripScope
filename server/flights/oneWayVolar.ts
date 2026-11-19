@@ -89,27 +89,46 @@ export async function collectOneWayVolar(page: Page, query: OneWayQuery) {
     search.searchParams.get('depart') !== query.date || !body.includes(formattedDay(query.date)) ||
     !body.includes(query.date.slice(0, 4)) || !body.includes(`${query.origin} → ${query.destination}`)) throw new Error('Volar não confirmou a rota e a data exatas.')
 
+  // Volar may include nearby departure airports in the same search.
+  const exactOrigin = page.getByRole('button', { name: new RegExp(`^${query.origin}\\s+\\d+$`) }).locator('visible=true').first()
+  if (await exactOrigin.count()) await exactOrigin.click({ force: true })
+
   const cheapest = page.getByRole('button', { name: /^Mais barato/ }).locator('visible=true').first()
   if (await cheapest.count()) {
     await cheapest.click({ force: true })
     await page.waitForTimeout(500)
   }
-  const firstOffer = page.getByRole('button', { name: 'Ver oferta', exact: true }).first()
-
-  const cardText = await firstOffer.evaluate((element, expected) => {
-    let current: HTMLElement | null = element as HTMLElement
-    while (current) {
-      const text = current.innerText
-      if (text.includes('IDA') && text.includes('PREÇO') && !text.includes('VOLTA') &&
-        text.includes(expected.origin) && text.includes(expected.destination) && (text.match(/Ver detalhes/g) ?? []).length === 1) return text
-      current = current.parentElement
+  const buttons = page.getByRole('button', { name: 'Ver oferta', exact: true })
+  let selectedOffer: ReturnType<typeof buttons.nth> | undefined
+  let cardText = ''
+  for (let index = 0; index < await buttons.count(); index++) {
+    const button = buttons.nth(index)
+    const text = await button.evaluate((element, expected) => {
+      let current: HTMLElement | null = element as HTMLElement
+      while (current) {
+        const text = current.innerText
+        if (text.includes('IDA') && text.includes('PREÇO') && !text.includes('VOLTA') &&
+          text.includes(expected.origin) && text.includes(expected.destination) && (text.match(/Ver detalhes/g) ?? []).length === 1) return text
+        current = current.parentElement
+      }
+      return ''
+    }, query)
+    const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    const departure = lines.indexOf('IDA')
+    const price = lines.indexOf('PREÇO')
+    const route = lines.slice(departure + 1, price)
+    if (departure >= 0 && price > departure && route.includes(query.origin) &&
+      route.indexOf(query.destination) > route.indexOf(query.origin) &&
+      route.some(line => line.toLowerCase().includes(formattedDay(query.date)))) {
+      selectedOffer = button
+      cardText = text
+      break
     }
-    return ''
-  }, query)
-  if (!cardText) throw new Error('Oferta de ida do Volar sem rota ou preço legíveis.')
+  }
+  if (!selectedOffer || !cardText) throw new Error('Volar não exibiu uma oferta para os aeroportos e a data solicitados.')
 
   const popupPromise = page.waitForEvent('popup', { timeout: 15000 }).catch(() => null)
-  await firstOffer.click({ force: true })
+  await selectedOffer.click({ force: true })
   const popup = await popupPromise
   if (!popup) throw new Error('Volar não abriu o link direto do vendedor.')
   await popup.waitForURL(url => url.hostname !== 'about:blank' && !url.hostname.endsWith('volar.com'), { timeout: 15000 }).catch(() => undefined)
