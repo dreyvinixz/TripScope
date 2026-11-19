@@ -18,7 +18,7 @@ const json = (data: unknown, status = 200): Response => new Response(JSON.string
 })
 
 const PROVIDER_TIMEOUT_MS = 48_000
-const MAX_CONCURRENT_PROVIDERS = 3
+const MAX_CONCURRENT_PROVIDERS = 2
 const summarizedError = (error: unknown) => (error instanceof Error ? error.message : 'erro desconhecido').split('\n', 1)[0].slice(0, 240)
 type CollectedOffer = Omit<OneWayOffer, 'source'>
 type ProviderName = OneWayOffer['source']
