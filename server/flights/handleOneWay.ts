@@ -20,6 +20,7 @@ const json = (data: unknown, status = 200): Response => new Response(JSON.string
 
 const PROVIDER_TIMEOUT_MS = 48_000
 const MAX_CONCURRENT_PROVIDERS = 3
+const summarizedError = (error: unknown) => (error instanceof Error ? error.message : 'erro desconhecido').split('\n', 1)[0].slice(0, 240)
 type CollectedOffer = Omit<OneWayOffer, 'source'>
 type ProviderName = OneWayOffer['source']
 type OneWayProvider = {
@@ -83,7 +84,7 @@ export async function handleOneWay(request: Request, sharedBrowser?: Browser): P
         const offers = found.map(offer => ({ ...offer, source: provider.name }))
         return { name: provider.name, status: offers.length ? 'success' as const : 'empty' as const, offers }
       } catch (error) {
-        console.error('flight_provider_error', provider.name, error instanceof Error ? error.message : 'erro desconhecido')
+        console.error('flight_provider_error', provider.name, summarizedError(error))
         return { name: provider.name, status: 'error' as const, offers: [] }
       }
       finally { await page.close().catch(() => undefined) }
@@ -102,7 +103,7 @@ export async function handleOneWay(request: Request, sharedBrowser?: Browser): P
     return json(oneWayResponseSchema.parse({ date: query.date, status: offers.length ? 'success' : attempts.some(a => a.status === 'error') ? 'error' : 'empty',
       message: offers.length ? 'Ofertas encontradas; a cobertura é parcial.' : 'Nenhuma oferta pôde ser validada.', offers, sources: attempts }))
   } catch (error) {
-    console.error('flight_browser_unavailable', error instanceof Error ? error.message : 'erro desconhecido')
+    console.error('flight_browser_unavailable', summarizedError(error))
     return json({ date: query.date, status: 'error', message: 'O serviço de pesquisa não conseguiu iniciar o navegador. Tente novamente mais tarde.', offers: [], sources: [] })
   } finally { if (!sharedBrowser) await browser?.close().catch(() => undefined) }
 }

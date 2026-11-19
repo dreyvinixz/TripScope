@@ -2,7 +2,7 @@
 
 O monitor utiliza **os coletores existentes** em `server/flights/handleOneWay.ts`. Não precisa abrir o site nem iniciar Vite: uma execução consulta cada data do intervalo de ida e monta os **cinco menores preços observados**, por valor em reais, com fontes e links. A cobertura é parcial: links podem abrir a pesquisa no vendedor, sem garantir tarifa fixa.
 
-O único fluxo de passagens habilitado na interface local é **PASSAGENS / SOMENTE IDA**. A busca antiga de ida e volta e sua rota local ficam desativadas; os arquivos permanecem no repositório. O monitor reutiliza o navegador, consulta até duas datas ao mesmo tempo e limita cada data a três vendedores simultâneos (seis páginas no máximo).
+O único fluxo de passagens habilitado na interface local é **PASSAGENS / SOMENTE IDA**. A busca antiga de ida e volta e sua rota local ficam desativadas; os arquivos permanecem no repositório. O monitor reutiliza o navegador, consulta as datas em sequência e limita cada data a três vendedores simultâneos.
 
 A interface local oferece **Ativar monitoramento**, **Executar agora** e **Parar monitoramento**. A configuração é gravada no Ubuntu; o serviço executa sem o navegador aberto. Os controles administrativos são aceitos somente em acesso local via `localhost` ou `127.0.0.1`, para reduzir exposição. Se usar outro computador, crie um túnel SSH e acesse o endereço local do túnel; não exponha Vite publicamente.
 

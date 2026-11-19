@@ -78,10 +78,8 @@ async function main() {
   }) : null;
   const results = [];
   try {
-    for (let index = 0; index < dates.length; index += 2) {
-      const batch = dates.slice(index, index + 2);
-      results.push(...await Promise.all(batch.map((date, offset) =>
-        searchOneDate(date, index + offset, dates, options, config, flights, browser))));
+    for (const [index, date] of dates.entries()) {
+      results.push(await searchOneDate(date, index, dates, options, config, flights, browser));
     }
   } finally { await browser?.close(); }
   const report = makeReport(config, dates, results);
