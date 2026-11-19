@@ -23,6 +23,11 @@ function airlineFromItinerary(text: string): string {
   return ({ LA: 'LATAM', JJ: 'LATAM', G3: 'GOL', AD: 'Azul' } as Record<string, string>)[code ?? ''] ?? 'Companhia não identificada'
 }
 
+async function clickWithContext(action: () => Promise<void>, label: string) {
+  try { await action() }
+  catch { throw new Error(`Voopter: clique expirou em ${label}.`) }
+}
+
 export function parseOneWayVoopterSeller(cardText: string, sellerText: string, query: OneWayQuery, bookingUrl: string) {
   let url: URL
   try { url = new URL(bookingUrl) } catch { return null }
@@ -52,20 +57,20 @@ export async function collectOneWayVoopter(page: Page, query: OneWayQuery) {
     await input.fill(code)
     const suggestion = page.getByText(new RegExp(`\\(${code}\\)$`)).first()
     await suggestion.waitFor({ timeout: 8000 })
-    await suggestion.click({ force: true })
+    await clickWithContext(() => suggestion.click({ force: true }), `aeroporto ${code}`)
   }
   await selectAirport('Partindo de onde?', query.origin)
   await selectAirport('Indo para onde?', query.destination)
 
   const [year, month, day] = query.date.split('-').map(Number)
   const targetLabel = cityLabel(month - 1, year)
-  await page.getByText('Ida', { exact: true }).click({ force: true })
+  await clickWithContext(() => page.getByText('Ida', { exact: true }).click({ force: true }), 'seletor de ida')
   for (let attempt = 0; attempt < 36; attempt++) {
     const body = await page.locator('body').innerText()
     if (body.includes(targetLabel)) break
     const nextMonth = page.getByRole('button', { name: 'Next month' }).last()
     if (!await nextMonth.count()) throw new Error('Calendário do Voopter sem navegação mensal.')
-    await nextMonth.click({ force: true })
+    await clickWithContext(() => nextMonth.click({ force: true }), 'próximo mês do calendário')
     if (attempt === 35) throw new Error('Data fora do calendário disponível no Voopter.')
   }
 
@@ -78,14 +83,14 @@ export async function collectOneWayVoopter(page: Page, query: OneWayQuery) {
       return parent?.innerText ?? ''
     })
     if (monthText.includes(targetLabel)) {
-      await matchingDay.nth(index).click({ force: true })
+      await clickWithContext(() => matchingDay.nth(index).click({ force: true }), 'dia do calendário')
       selected = true
       break
     }
   }
   if (!selected) throw new Error('Data de ida não encontrada no calendário do Voopter.')
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'BUSCAR PASSAGENS' }).click({ force: true })
+  await clickWithContext(() => page.getByRole('button', { name: 'BUSCAR PASSAGENS' }).click({ force: true }), 'buscar passagens')
   await page.waitForFunction(({ origin, destination, date }) => {
     const url = new URL(location.href)
     return url.searchParams.get('origin-airport') === origin &&
@@ -100,8 +105,8 @@ export async function collectOneWayVoopter(page: Page, query: OneWayQuery) {
   const card = results.first()
   const cardText = await card.innerText()
   const expandSellers = card.getByText(/VER OUTROS.*VENDEDORES/i).first()
-  if (await expandSellers.count()) await expandSellers.click({ force: true })
-  else await card.getByText('VEJA MAIS', { exact: true }).click({ force: true })
+  if (await expandSellers.count()) await clickWithContext(() => expandSellers.click({ force: true }), 'expandir vendedores')
+  else await clickWithContext(() => card.getByText('VEJA MAIS', { exact: true }).click({ force: true }), 'ver mais')
 
   const pageUrl = page.url()
   const sellerButtons = await card.getByRole('button', { name: /Ver no site/i }).all()

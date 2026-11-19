@@ -14,10 +14,11 @@ export async function collectOneWayOurtrip(page: Page, query: OneWayQuery) {
   const text = await cheapest.innerText()
   const price = /R\$\s*([\d.]+,\d{2})/.exec(text)?.[1]
   if (!price) return null
-  const match = page.getByText(`R$ ${price}`, { exact: true }).locator(':visible').last()
-  await match.click()
-  await page.getByText('Selecionar', { exact: true }).locator(':visible').last().click()
-  const dialog = page.getByRole('dialog').locator(':visible')
+  const match = page.getByText(`R$ ${price}`, { exact: true }).filter({ visible: true }).last()
+  await match.click().catch(() => { throw new Error('OurTrip: timeout ao abrir o preço da oferta.') })
+  await page.getByText('Selecionar', { exact: true }).filter({ visible: true }).last().click()
+    .catch(() => { throw new Error('OurTrip: timeout no botão Selecionar.') })
+  const dialog = page.getByRole('dialog').filter({ visible: true })
   await dialog.waitFor({ timeout: 15000 })
   const lines = (await dialog.innerText()).split(/\r?\n/).map(line => line.trim()).filter(Boolean)
   const total = lines.lastIndexOf('Total')
