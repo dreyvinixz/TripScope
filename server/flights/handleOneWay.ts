@@ -1,6 +1,6 @@
 import chromium from '@sparticuz/chromium'
 import { chromium as playwright } from 'playwright-core'
-import type { Browser, Page } from 'playwright-core'
+import type { Page } from 'playwright-core'
 import { oneWayRequestSchema, oneWayResponseSchema, type OneWayOffer } from '../../src/types/oneWayFlights.ts'
 import { oneWayDates } from './oneWayRange.ts'
 import { collectOneWayMaxmilhas } from './oneWayMaxmilhas.ts'
@@ -41,12 +41,7 @@ async function withProviderTimeout<T>(task: Promise<T>, ms: number): Promise<T> 
   } finally { if (timer) clearTimeout(timer) }
 }
 
-export async function createFlightBrowser(): Promise<Browser> {
-  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (process.platform === 'win32' ? undefined : await chromium.executablePath())
-  return playwright.launch({ args: process.platform === 'win32' ? [] : chromium.args, executablePath, headless: true })
-}
-
-export async function handleOneWay(request: Request, sharedBrowser?: Browser): Promise<Response> {
+export async function handleOneWay(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405)
   let body: unknown
   try {
@@ -61,7 +56,8 @@ export async function handleOneWay(request: Request, sharedBrowser?: Browser): P
   catch { return json({ error: 'Data inválida ou no passado.' }, 400) }
   let browser: Awaited<ReturnType<typeof playwright.launch>> | undefined
   try {
-    browser = sharedBrowser ?? await createFlightBrowser()
+    const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (process.platform === 'win32' ? undefined : await chromium.executablePath())
+    browser = await playwright.launch({ args: process.platform === 'win32' ? [] : chromium.args, executablePath, headless: true })
     const providers: OneWayProvider[] = [
       { name: 'Google Flights' as const, collect: collectOneWayGoogleFlights },
       { name: 'Zupper' as const, collect: collectOneWayZupper },
@@ -105,5 +101,5 @@ export async function handleOneWay(request: Request, sharedBrowser?: Browser): P
   } catch (error) {
     console.error('flight_browser_unavailable', summarizedError(error))
     return json({ date: query.date, status: 'error', message: 'O serviço de pesquisa não conseguiu iniciar o navegador. Tente novamente mais tarde.', offers: [], sources: [] })
-  } finally { if (!sharedBrowser) await browser?.close().catch(() => undefined) }
+  } finally { await browser?.close().catch(() => undefined) }
 }

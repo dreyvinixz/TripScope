@@ -32,12 +32,12 @@ function sampleResult(config, date, index) {
   };
 }
 
-async function searchDate(handleOneWay, config, date, browser) {
+async function searchDate(handleOneWay, config, date) {
   const request = new Request('http://localhost/api/flights-one-way', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ origin: config.origin, destination: config.destination, date }),
   });
-  const response = await handleOneWay(request, browser);
+  const response = await handleOneWay(request);
   if (!response.ok) throw new Error('Pesquisa retornou HTTP ' + response.status);
   const result = await response.json();
   if (!result || result.date !== date || !Array.isArray(result.offers) ||
@@ -45,11 +45,10 @@ async function searchDate(handleOneWay, config, date, browser) {
   return result;
 }
 
-async function searchOneDate(date, index, dates, options, config, flights, browser) {
+async function searchOneDate(date, index, dates, options, config, flights) {
   let result;
   try {
-    if (!options.sample && !browser) throw new Error('Navegador indisponível.');
-    result = options.sample ? sampleResult(config, date, index) : await searchDate(flights.handleOneWay, config, date, browser);
+    result = options.sample ? sampleResult(config, date, index) : await searchDate(flights.handleOneWay, config, date);
   } catch (error) {
     result = { date, status: 'error', sources: [], offers: [] };
     console.error(`Data ${date}: falha na consulta (${error instanceof Error ? error.name : 'erro'}).`);
@@ -72,16 +71,10 @@ async function main() {
   }
   console.log(`TripScope: ${config.origin} -> ${config.destination}; ${dates.length} datas; modo ${options.sample ? 'simulação' : options.dryRun ? 'consulta sem envio' : 'WhatsApp'}.`);
   const flights = options.sample ? null : await import('../server/flights/handleOneWay.ts');
-  const browser = flights ? await flights.createFlightBrowser().catch(() => {
-    console.error('Navegador indisponível; as datas serão marcadas como falha.');
-    return null;
-  }) : null;
   const results = [];
-  try {
-    for (const [index, date] of dates.entries()) {
-      results.push(await searchOneDate(date, index, dates, options, config, flights, browser));
-    }
-  } finally { await browser?.close(); }
+  for (const [index, date] of dates.entries()) {
+    results.push(await searchOneDate(date, index, dates, options, config, flights));
+  }
   const report = makeReport(config, dates, results);
   if (options.dryRun || !process.env.WHATSAPP_TOKEN) {
     console.log('\n' + (options.sample ? '[SIMULAÇÃO — VALORES FICTÍCIOS]\n' : '[SEM ENVIO]\n') + formatWhatsappText(report));
