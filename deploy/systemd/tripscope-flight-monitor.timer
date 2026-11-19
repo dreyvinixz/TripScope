@@ -1,0 +1,10 @@
+[Unit]
+Description=TripScope - pesquisa de passagens a cada hora
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=tripscope-flight-monitor.service
+
+[Install]
+WantedBy=timers.target

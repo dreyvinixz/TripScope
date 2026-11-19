@@ -1,0 +1,13 @@
+[Unit]
+Description=TripScope - consulta de passagens e resumo WhatsApp
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/TripScope
+EnvironmentFile=%h/TripScope/config/flight-monitor.env
+ExecStart=/usr/bin/node scripts/run-flight-monitor.js
+TimeoutStartSec=55min
+
+# O systemd não inicia a mesma unidade oneshot uma segunda vez enquanto estiver ativa.
