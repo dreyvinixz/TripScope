@@ -183,12 +183,17 @@ body { background: var(--bg); color: var(--ink); }
 .flight-search-heading h2 { margin-bottom: 12px; }
 .flight-search-heading > p:last-child { font-size: 14px; }
 .flight-search-form { padding: 22px; border: 1px solid var(--line); border-radius: 15px; background: var(--bg); }
-.flight-search-fields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 13px; margin-bottom: 18px; }
+.flight-search-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 18px; }
 .flight-search-fields input, .flight-search-fields select { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--ink); }
 .flight-search-form > .button { min-width: 190px; }
 .flight-search-caption, .flight-results-note { margin-top: 12px; color: var(--muted); font-size: 12px; }
 .flight-search-loading { margin-top: 18px; color: var(--muted); font-size: 13px; }
 .flight-results { margin-top: 34px; }
+.flight-price-filter { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin: 18px 0 24px; }
+.flight-price-filter > div { display: grid; gap: 6px; min-width: 160px; }
+.flight-price-filter label { color: var(--muted); font-size: 12px; }
+.flight-price-filter input { min-height: 42px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); }
+.flight-price-filter-hint { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 11px; }
 .flight-results-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
 .flight-results-heading h3 { margin: 0; font-size: 22px; }
 .flight-offer-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 13px; padding: 0; margin: 22px 0 30px; list-style: none; }
@@ -257,7 +262,6 @@ body { background: var(--bg); color: var(--ink); }
   .flight-search-section { margin: 38px 0 48px; padding: 20px; }
   .flight-search-form { padding: 16px; }
   .flight-search-fields { grid-template-columns: 1fr 1fr; gap: 12px 9px; }
-  .flight-search-fields > :last-child { grid-column: 1 / -1; }
   .flight-search-form > .button { width: 100%; }
   .flight-results-heading { align-items: flex-start; flex-direction: column; }
 }

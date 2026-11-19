@@ -8,22 +8,28 @@ import { collectOurTrip, verifyOurTripSelection } from './ourtrip.ts'
 import type { FlightQuery } from './ourtrip.ts'
 
 const providers = [
-  { id: 'ourtrip', name: 'OurTrip', collect: async (page: Parameters<typeof collectOurTrip>[0], query: FlightQuery) => {
-    const results = await collectOurTrip(page, query)
-    for (const result of results) {
-      const checked = await verifyOurTripSelection(page, result)
-      if (checked) return [{ airline: checked.airline, priceCents: checked.priceCents, paymentMethod: 'Não informado', bookingUrl: checked.searchUrl }]
+  {
+    id: 'ourtrip', name: 'OurTrip', collect: async (page: Parameters<typeof collectOurTrip>[0], query: FlightQuery) => {
+      const results = await collectOurTrip(page, query)
+      for (const result of results) {
+        const checked = await verifyOurTripSelection(page, result)
+        if (checked) return [{ airline: checked.airline, priceCents: checked.priceCents, paymentMethod: 'Não informado', bookingUrl: checked.searchUrl }]
+      }
+      return []
     }
-    return []
-  } },
-  { id: 'milhas123', name: '123milhas', collect: async (page: Parameters<typeof collectOurTrip>[0], query: FlightQuery) => {
-    const result = await collectMilhas123(page, query)
-    return result ? [{ airline: result.airline, priceCents: result.priceCents, paymentMethod: 'Pix', bookingUrl: result.searchUrl }] : []
-  } },
-  { id: 'maxmilhas', name: 'MaxMilhas', collect: async (page: Parameters<typeof collectOurTrip>[0], query: FlightQuery) => {
-    const result = await collectMaxMilhas(page, query)
-    return result ? [{ airline: `${result.outAirline} / ${result.backAirline}`, priceCents: result.priceCents, paymentMethod: 'Pix', bookingUrl: result.searchUrl }] : []
-  } },
+  },
+  {
+    id: 'milhas123', name: '123milhas', collect: async (page: Parameters<typeof collectOurTrip>[0], query: FlightQuery) => {
+      const result = await collectMilhas123(page, query)
+      return result ? [{ airline: result.airline, priceCents: result.priceCents, paymentMethod: 'Pix', bookingUrl: result.searchUrl }] : []
+    }
+  },
+  {
+    id: 'maxmilhas', name: 'MaxMilhas', collect: async (page: Parameters<typeof collectOurTrip>[0], query: FlightQuery) => {
+      const result = await collectMaxMilhas(page, query)
+      return result ? [{ airline: `${result.outAirline} / ${result.backAirline}`, priceCents: result.priceCents, paymentMethod: 'Pix', bookingUrl: result.searchUrl }] : []
+    }
+  },
 ] as const
 
 async function withTimeout<T>(task: Promise<T>, milliseconds: number): Promise<T> {
@@ -76,12 +82,14 @@ export async function handleFlights(request: Request): Promise<Response> {
   try {
     const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (process.platform === 'win32' ? undefined : await chromium.executablePath())
     browser = await playwrightChromium.launch({ args: process.platform === 'win32' ? [] : chromium.args, executablePath, headless: true })
+    // Share a single browser context — providers access different domains so
+    // cookies/storage do not collide, while reducing Chromium overhead.
+    const sharedContext = await browser.newContext({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })
     await Promise.all(providers.map(async provider => {
       const result = { checkedDates: 0, status: 'empty' as 'success' | 'empty' | 'error', message: '' }
       sourceResults.set(provider.id, result)
-      const context = await browser!.newContext({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })
       try {
-        let page = await context.newPage()
+        let page = await sharedContext.newPage()
         for (const query of queries) {
           if (Date.now() >= cutoff) { result.message = 'Busca encerrada pelo limite de tempo; cobertura parcial.'; break }
           try {
@@ -106,7 +114,7 @@ export async function handleFlights(request: Request): Promise<Response> {
             result.message = 'Não foi possível validar esta combinação; a fonte pode estar indisponível ou ter mudado.'
             await page.close().catch(() => undefined)
             if (Date.now() < cutoff) {
-              const replacement = await context.newPage().catch(() => null)
+              const replacement = await sharedContext.newPage().catch(() => null)
               if (!replacement) break
               page = replacement
             } else break
@@ -116,21 +124,26 @@ export async function handleFlights(request: Request): Promise<Response> {
       } catch {
         result.status = 'error'
         result.message = 'Não foi possível abrir a fonte neste ambiente.'
-      } finally { await context.close().catch(() => undefined) }
+    }
     }))
-  } catch {
-    for (const provider of providers) sourceResults.set(provider.id, { checkedDates: 0, status: 'error', message: 'Navegador de busca indisponível neste ambiente.' })
-  } finally { await browser?.close().catch(() => undefined) }
+  await sharedContext.close().catch(() => undefined)
+} catch {
+  for (const provider of providers) sourceResults.set(provider.id, { checkedDates: 0, status: 'error', message: 'Navegador de busca indisponível neste ambiente.' })
+} finally { await browser?.close().catch(() => undefined) }
 
-  const sources = [
-    ...providers.map(provider => {
-      const result = sourceResults.get(provider.id) ?? { checkedDates: 0, status: 'error' as const, message: 'Fonte sem resposta.' }
-      return { id: provider.id, name: provider.name, status: result.status, checkedDates: result.checkedDates,
-        requestedDates: queries.length, message: result.message || (result.status === 'success' ? 'Ofertas verificadas; inventário exibido pode ser parcial.' : 'Nenhuma oferta validada.') }
-    }),
-    ...inaccessibleSources.map(source => ({ ...source, checkedDates: 0, requestedDates: queries.length })),
-  ]
-  const response = flightSearchResponseSchema.safeParse({ request: input, startedAt, finishedAt: new Date().toISOString(), sources, offers,
-    coverage: 'partial', note: 'Resultados observados nas páginas consultadas. A cobertura é parcial e os preços podem mudar antes da compra; ausência de resultado não significa ausência de voos.' })
-  return response.success ? json(response.data) : json({ error: 'Não foi possível validar os resultados recebidos das fontes.' }, 502)
+const sources = [
+  ...providers.map(provider => {
+    const result = sourceResults.get(provider.id) ?? { checkedDates: 0, status: 'error' as const, message: 'Fonte sem resposta.' }
+    return {
+      id: provider.id, name: provider.name, status: result.status, checkedDates: result.checkedDates,
+      requestedDates: queries.length, message: result.message || (result.status === 'success' ? 'Ofertas verificadas; inventário exibido pode ser parcial.' : 'Nenhuma oferta validada.')
+    }
+  }),
+  ...inaccessibleSources.map(source => ({ ...source, checkedDates: 0, requestedDates: queries.length })),
+]
+const response = flightSearchResponseSchema.safeParse({
+  request: input, startedAt, finishedAt: new Date().toISOString(), sources, offers,
+  coverage: 'partial', note: 'Resultados observados nas páginas consultadas. A cobertura é parcial e os preços podem mudar antes da compra; ausência de resultado não significa ausência de voos.'
+})
+return response.success ? json(response.data) : json({ error: 'Não foi possível validar os resultados recebidos das fontes.' }, 502)
 }

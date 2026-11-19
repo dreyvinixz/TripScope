@@ -10,26 +10,61 @@ test('compara cada dia do intervalo de ida e mostra a fonte de cada oferta', asy
     await route.fulfill({ json: { date: body.date, status: 'success', message: 'Cobertura parcial',
       sources: [{ name: 'MaxMilhas', status: 'success' }, { name: '123milhas', status: 'error' }],
       offers: [{ ...body, source: 'MaxMilhas', airline: 'Gol', priceCents: price,
-        bookingUrl: `https://www.maxmilhas.com.br/busca-passagens-aereas/OW/POA/MAB/${body.date}/1/0/0/EC` }] } })
+        bookingUrl: `https://www.maxmilhas.com.br/busca-passagens-aereas/OW/POA/MAB/${body.date}/1/0/0/EC` },
+      ...(body.date.endsWith('03') ? [
+        { ...body, source: 'Volar', airline: 'LATAM Chile', seller: 'City.Travel', priceCents: 92500,
+          bookingUrl: 'https://city.travel/avia/partner2/POA/MAB/E/03.12.2026/0/1-0-0/opaque-token?rt=RTAMAB&cur=BRL' },
+        { ...body, source: 'Voopter', airline: 'LATAM', seller: 'CVC VIAGENS', priceCents: 95000,
+          bookingUrl: `https://www.voopter.com.br/passagens-aereas/POA/MAB?origin-airport=POA&destination-airport=MAB&departure-date=${body.date}&total-expected-requests=1` },
+        { ...body, source: 'Voopter', airline: 'LATAM', seller: 'ZUPPER', priceCents: 100000,
+          bookingUrl: `https://www.voopter.com.br/passagens-aereas/POA/MAB?origin-airport=POA&destination-airport=MAB&departure-date=${body.date}&total-expected-requests=1` },
+      ] : [])] } })
   })
   await page.goto('/')
-  await expect(page.getByLabel('Volta')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Encontre a melhor data para viajar.' })).toBeVisible()
+  const oneWaySearch = page.locator('.flight-search-section').filter({ hasText: 'SOMENTE IDA' })
+  await expect(oneWaySearch.getByLabel('Volta')).toHaveCount(0)
   await page.getByLabel('Origem · IATA').first().fill('POA')
   await page.getByLabel('Destino · IATA').first().fill('MAB')
   await page.getByLabel('Embarque a partir de').fill('2026-12-03')
   await page.getByLabel('Até', { exact: true }).fill('2026-12-05')
-  await page.getByLabel('Preço mínimo (R$)').fill('900')
-  await page.getByLabel('Preço máximo (R$)').fill('1100')
   await page.getByRole('button', { name: 'Buscar passagens de ida' }).click()
   await expect(page.getByText(/3 de 3 dias processados/)).toBeVisible()
+  await page.getByLabel('Preço mínimo (R$)').fill('900')
+  await page.getByLabel('Preço máximo (R$)').fill('1100')
+  await page.getByRole('button', { name: 'Filtrar preços' }).click()
   expect(requested.sort()).toEqual(['2026-12-03', '2026-12-04', '2026-12-05'])
   const cards = page.locator('.flight-search-section').filter({ hasText: 'SOMENTE IDA' }).locator('.flight-offer')
-  await expect(cards).toHaveCount(2)
+  await expect(cards).toHaveCount(5)
   await expect(cards.first()).toContainText('900,00')
   await expect(cards.first().getByRole('link')).toHaveAttribute('href', /2026-12-04/)
-  await expect(cards.nth(1)).toContainText('1.100,00')
-  await expect(page.getByText(/2 de 3 ofertas dentro da faixa de preço/)).toBeVisible()
+  await expect(cards.nth(1)).toContainText('vendedor: City.Travel')
+  await expect(cards.nth(1).getByRole('link')).toHaveText('Comprar em City.Travel ↗')
+  await expect(cards.nth(2)).toContainText('vendedor: CVC VIAGENS')
+  await expect(cards.nth(3)).toContainText('vendedor: ZUPPER')
+  await expect(cards.nth(4)).toContainText('1.100,00')
+  await expect(page.getByText(/5 de 6 ofertas dentro da faixa de preço/)).toBeVisible()
   await page.getByText('Estado de cada data').click()
   await expect(page.getByText('123milhas: falha na consulta').first()).toBeVisible()
+})
+
+test('valida a faixa de preço sem iniciar uma nova busca', async ({ page }) => {
+  let requests = 0
+  await page.route('**/api/flights-one-way', async route => {
+    requests++
+    const body = route.request().postDataJSON() as { date: string; origin: string; destination: string }
+    await route.fulfill({ json: { date: body.date, status: 'empty', message: 'Busca simulada', offers: [], sources: [] } })
+  })
+  await page.goto('/')
+  await page.getByLabel('Origem · IATA').first().fill('POA')
+  await page.getByLabel('Destino · IATA').first().fill('MAB')
+  await page.getByLabel('Embarque a partir de').fill('2026-12-03')
+  await page.getByLabel('Até', { exact: true }).fill('2026-12-03')
+  await page.getByRole('button', { name: 'Buscar passagens de ida' }).click()
+  await expect(page.getByText(/1 de 1 dias processados/)).toBeVisible()
+  await page.getByLabel('Preço mínimo (R$)').fill('1100')
+  await page.getByLabel('Preço máximo (R$)').fill('900')
+  await page.getByRole('button', { name: 'Filtrar preços' }).click()
+  await expect(page.getByRole('alert')).toContainText('O preço mínimo não pode ser maior que o preço máximo.')
+  expect(requests).toBe(1)
 })

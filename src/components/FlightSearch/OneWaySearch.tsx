@@ -25,6 +25,16 @@ export function OneWaySearch() {
   const controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [])
 
+  function applyPriceFilter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    try {
+      setPriceRange(parsePriceRange(minimumPrice, maximumPrice))
+      setError('')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Faixa de preço inválida.')
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     let dates: string[]
@@ -32,16 +42,11 @@ export function OneWaySearch() {
       setError(reason instanceof Error ? reason.message : 'Intervalo inválido.')
       return
     }
-    let nextPriceRange: PriceRange
-    try { nextPriceRange = parsePriceRange(minimumPrice, maximumPrice) } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Faixa de preço inválida.')
-      return
-    }
     if (origin.trim().toUpperCase() === destination.trim().toUpperCase()) { setError('Origem e destino devem ser diferentes.'); return }
     controller.current?.abort()
     const next = new AbortController()
     controller.current = next
-    setError(''); setResults([]); setPriceRange(nextPriceRange); setTotal(dates.length); setCancelled(false); setLoading(true)
+    setError(''); setResults([]); setTotal(dates.length); setCancelled(false); setLoading(true)
     let cursor = 0
     async function worker() {
       while (cursor < dates.length && !next.signal.aborted) {
@@ -69,8 +74,6 @@ export function OneWaySearch() {
         <div><label htmlFor="one-way-destination">Destino · IATA</label><input id="one-way-destination" value={destination} onChange={event => setDestination(event.target.value.toUpperCase())} placeholder="MAB" pattern="[A-Za-z]{3}" maxLength={3} required /></div>
         <div><label htmlFor="one-way-start">Embarque a partir de</label><input id="one-way-start" type="date" min={today()} value={start} onChange={event => { setStart(event.target.value); setError('') }} required /></div>
         <div><label htmlFor="one-way-end">Até</label><input id="one-way-end" type="date" min={start} value={end} onChange={event => { setEnd(event.target.value); setError('') }} required /></div>
-        <div><label htmlFor="one-way-min-price">Preço mínimo (R$)</label><input id="one-way-min-price" type="number" min="0" step="0.01" inputMode="decimal" value={minimumPrice} onChange={event => { setMinimumPrice(event.target.value); setError('') }} placeholder="Sem mínimo" /></div>
-        <div><label htmlFor="one-way-max-price">Preço máximo (R$)</label><input id="one-way-max-price" type="number" min="0" step="0.01" inputMode="decimal" value={maximumPrice} onChange={event => { setMaximumPrice(event.target.value); setError('') }} placeholder="Sem máximo" /></div>
       </div>
       <button className="button primary" type="submit" disabled={loading}>{loading ? 'Pesquisando…' : 'Buscar passagens de ida'}</button>
       {loading && <button type="button" className="button secondary" onClick={() => { controller.current?.abort(); setCancelled(true); setLoading(false) }}>Cancelar</button>}
@@ -79,16 +82,23 @@ export function OneWaySearch() {
     {error && <p role="alert" className="error-message">{error}</p>}
     {total > 0 && <div className="flight-results" aria-live="polite">
       <h3>{loading ? 'Pesquisa em andamento' : cancelled ? 'Pesquisa cancelada' : 'Resultados encontrados'}{!loading && hasPriceFilter && ` · ${money(priceRange.minimumCents ?? 0)} a ${priceRange.maximumCents === null ? 'sem limite máximo' : money(priceRange.maximumCents)}`}</h3>
-      <p className="flight-results-note">{offers.length} de {allOffers.length} ofertas dentro da faixa de preço · {results.length} de {total} dias processados{cancelled ? ' · intervalo incompleto' : ''} · MaxMilhas, 123milhas e OurTrip · taxas incluídas. MaxMilhas e 123milhas mostram valores no Pix; confirme as condições na OurTrip. As páginas podem conter outros voos; preços e disponibilidade podem mudar. O link abre a busca da data no vendedor.</p>
-      {offers.length > 0 && <ul className="flight-offer-list">{offers.map(offer => <li className="flight-offer" key={`${offer.source}-${offer.date}-${offer.priceCents}`}>
+      <p className="flight-results-note">{offers.length} de {allOffers.length} ofertas dentro da faixa de preço · {results.length} de {total} dias processados{cancelled ? ' · intervalo incompleto' : ''} · Google Flights, Zupper, Voopter, Volar, MaxMilhas, 123milhas e OurTrip. Google Flights e Voopter comparam parceiros; o Voopter abre resultados exatos e o Volar leva ao vendedor selecionado. MaxMilhas e 123milhas mostram valores no Pix; Zupper mostra o total com taxas no cartão; confira taxas e disponibilidade no vendedor antes de pagar. Preços e disponibilidade podem mudar.</p>
+      <form className="flight-price-filter" onSubmit={applyPriceFilter} aria-label="Filtro de preço dos resultados">
+        <div><label htmlFor="one-way-min-price">Preço mínimo (R$)</label><input id="one-way-min-price" type="text" inputMode="decimal" value={minimumPrice} onChange={event => { setMinimumPrice(event.target.value); setError('') }} placeholder="Sem mínimo" /></div>
+        <div><label htmlFor="one-way-max-price">Preço máximo (R$)</label><input id="one-way-max-price" type="text" inputMode="decimal" value={maximumPrice} onChange={event => { setMaximumPrice(event.target.value); setError('') }} placeholder="Sem máximo" /></div>
+        <button className="button secondary" type="submit">Filtrar preços</button>
+        <button className="button secondary" type="button" onClick={() => { setMinimumPrice(''); setMaximumPrice(''); setPriceRange({ minimumCents: null, maximumCents: null }); setError('') }}>Limpar filtro</button>
+        <p className="flight-price-filter-hint">Informe valores em reais (ex.: 900,00). Deixe um campo vazio para não limitar aquele lado da faixa.</p>
+      </form>
+      {offers.length > 0 && <ul className="flight-offer-list">{offers.map(offer => <li className="flight-offer" key={`${offer.source}-${offer.date}-${offer.seller ?? ''}-${offer.priceCents}`}>
         <div className="flight-offer-main"><span className="flight-offer-source">{offer.source}</span><strong>{money(offer.priceCents)}</strong></div>
-        <p>{label(offer.date)} · {offer.airline}</p><p>{offer.origin} → {offer.destination} · somente ida</p>
-        <a className="button secondary" href={offer.bookingUrl} target="_blank" rel="noreferrer">Ver voos no site ↗</a>
+        <p>{label(offer.date)} · {offer.airline}{offer.seller ? ` · vendedor: ${offer.seller}` : ''}</p><p>{offer.origin} → {offer.destination} · somente ida</p>
+        <a className="button secondary" href={offer.bookingUrl} target="_blank" rel="noreferrer">{offer.source === 'Voopter' ? 'Ver oferta no Voopter ↗' : offer.source === 'Volar' ? `Comprar em ${offer.seller} ↗` : 'Ver voos no site ↗'}</a>
       </li>)}</ul>}
       {!loading && !offers.length && <p className="flight-no-offers">{allOffers.length && hasPriceFilter ? 'Nenhuma oferta encontrada dentro da faixa de preço selecionada.' : 'Nenhuma oferta validada no período consultado.'}</p>}
       <details className="flight-sources"><summary>Estado de cada data</summary><ul>{[...results].sort((a, b) => a.date.localeCompare(b.date)).map(result =>
         <li key={result.date}><div><strong>{label(result.date)}</strong><small>{result.message}</small>{result.sources.map(source => <small key={source.name}>{source.name}: {source.status === 'success' ? 'oferta encontrada' : source.status === 'empty' ? 'sem oferta validada' : 'falha na consulta'}</small>)}</div></li>)}</ul></details>
-      <p className="flight-results-note">Decolar, LATAM, Azul e GOL bloquearam o acesso automatizado; Trip.com e Skyscanner solicitaram verificação no teste de 19/11/2026. Suas ofertas não estão incluídas nesta comparação.</p>
+      <p className="flight-results-note">Ainda não há preço direto validado nesta busca para Decolar, LATAM, Azul, GOL, Mundi, Trip.com, Skyscanner e Fly Mundo. O Google Flights pode incluir ofertas de companhias e parceiros; confira o vendedor e as condições no link antes de comprar.</p>
     </div>}
   </section>
 }

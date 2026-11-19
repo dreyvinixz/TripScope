@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page } from 'playwright-core'
 import { validFlightQuery } from './ourtrip.ts'
 import type { FlightQuery } from './ourtrip.ts'
 

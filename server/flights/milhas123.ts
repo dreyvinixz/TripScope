@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page } from 'playwright-core'
 import { validFlightQuery, type FlightQuery } from './ourtrip.ts'
 
 export interface Milhas123Candidate extends FlightQuery {

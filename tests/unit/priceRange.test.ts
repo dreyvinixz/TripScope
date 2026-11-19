@@ -3,7 +3,7 @@ import { isPriceInRange, parsePriceRange } from '../../src/utils/priceRange'
 
 describe('filtro de faixa de preços', () => {
   it('converte limites em reais para centavos e inclui os extremos', () => {
-    const range = parsePriceRange('900,50', '1250,00')
+    const range = parsePriceRange('900,50', '1.250,00')
     expect(range).toEqual({ minimumCents: 90050, maximumCents: 125000 })
     expect(isPriceInRange(90050, range)).toBe(true)
     expect(isPriceInRange(125000, range)).toBe(true)
@@ -12,8 +12,8 @@ describe('filtro de faixa de preços', () => {
   it('aceita apenas o mínimo ou apenas o máximo', () => {
     expect(isPriceInRange(90000, parsePriceRange('900', ''))).toBe(true)
     expect(isPriceInRange(89999, parsePriceRange('900', ''))).toBe(false)
-    expect(isPriceInRange(110000, parsePriceRange('', '1.100,00'))).toBe(true)
-    expect(isPriceInRange(110001, parsePriceRange('', '1.100,00'))).toBe(false)
+    expect(isPriceInRange(110000, parsePriceRange('', '1100,00'))).toBe(true)
+    expect(isPriceInRange(110001, parsePriceRange('', '1100,00'))).toBe(false)
     expect(isPriceInRange(50000, parsePriceRange('', ''))).toBe(true)
   })
 

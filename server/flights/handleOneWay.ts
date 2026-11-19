@@ -1,14 +1,41 @@
 import chromium from '@sparticuz/chromium'
 import { chromium as playwright } from 'playwright-core'
-import { oneWayRequestSchema, oneWayResponseSchema } from '../../src/types/oneWayFlights.ts'
+import type { Page } from 'playwright-core'
+import { oneWayRequestSchema, oneWayResponseSchema, type OneWayOffer } from '../../src/types/oneWayFlights.ts'
 import { oneWayDates } from './oneWayRange.ts'
 import { collectOneWayMaxmilhas } from './oneWayMaxmilhas.ts'
 import { collectOneWay123 } from './oneWay123.ts'
 import { collectOneWayOurtrip } from './oneWayOurtrip.ts'
+import { collectOneWayGoogleFlights } from './oneWayGoogle.ts'
+import { collectOneWayZupper } from './oneWayZupper.ts'
+import { collectOneWayVoopter } from './oneWayVoopter.ts'
+import { collectOneWayVolar } from './oneWayVolar.ts'
+import type { OneWayQuery } from './oneWayMaxmilhas.ts'
 
 const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
 })
+
+const PROVIDER_TIMEOUT_MS = 48_000
+type CollectedOffer = Omit<OneWayOffer, 'source'>
+type ProviderName = OneWayOffer['source']
+type OneWayProvider = {
+  name: ProviderName
+  collect: (page: Page, query: OneWayQuery) => Promise<CollectedOffer | CollectedOffer[] | null>
+}
+
+function isCollectedOfferArray(value: CollectedOffer | CollectedOffer[] | null): value is CollectedOffer[] {
+  return Array.isArray(value)
+}
+
+async function withProviderTimeout<T>(task: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([task, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Tempo limite do vendedor.')), ms)
+    })])
+  } finally { if (timer) clearTimeout(timer) }
+}
 
 export async function handleOneWay(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405)
@@ -27,19 +54,35 @@ export async function handleOneWay(request: Request): Promise<Response> {
   try {
     const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (process.platform === 'win32' ? undefined : await chromium.executablePath())
     browser = await playwright.launch({ args: process.platform === 'win32' ? [] : chromium.args, executablePath, headless: true })
-    const providers = [{ name: 'MaxMilhas' as const, collect: collectOneWayMaxmilhas }, { name: '123milhas' as const, collect: collectOneWay123 }, { name: 'OurTrip' as const, collect: collectOneWayOurtrip }]
-    const attempts = await Promise.all(providers.map(async provider => {
-      const page = await browser!.newPage({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })
+    const providers: OneWayProvider[] = [
+      { name: 'Google Flights' as const, collect: collectOneWayGoogleFlights },
+      { name: 'Zupper' as const, collect: collectOneWayZupper },
+      { name: 'Voopter' as const, collect: collectOneWayVoopter },
+      { name: 'Volar' as const, collect: collectOneWayVolar },
+      { name: 'MaxMilhas' as const, collect: collectOneWayMaxmilhas },
+      { name: '123milhas' as const, collect: collectOneWay123 },
+      { name: 'OurTrip' as const, collect: collectOneWayOurtrip },
+    ]
+    // Use a single shared context — avoids creating separate browser contexts per
+    // provider, reducing Chromium process overhead while keeping page isolation.
+    const context = await browser.newContext({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })
+    const runProvider = async (provider: typeof providers[number]) => {
+      const page = await context.newPage()
       try {
-        const timeout = setTimeout(() => { void page.close().catch(() => undefined) }, 48000)
-        let offer
-        try { offer = await provider.collect(page, query) }
-        finally { clearTimeout(timeout) }
-        return { name: provider.name, status: offer ? 'success' as const : 'empty' as const, offer: offer ? { ...offer, source: provider.name } : null }
-      } catch { return { name: provider.name, status: 'error' as const, offer: null } }
+        const collected = await withProviderTimeout(provider.collect(page, query), PROVIDER_TIMEOUT_MS)
+        const found: CollectedOffer[] = collected === null ? [] : isCollectedOfferArray(collected) ? collected : [collected]
+        const offers = found.map(offer => ({ ...offer, source: provider.name }))
+        return { name: provider.name, status: offers.length ? 'success' as const : 'empty' as const, offers }
+      } catch { return { name: provider.name, status: 'error' as const, offers: [] } }
       finally { await page.close().catch(() => undefined) }
-    }))
-    const offers = attempts.flatMap(attempt => attempt.offer ? [attempt.offer] : [])
+    }
+    // Google's results page is heavier; load it alone before opening the direct sellers.
+    const googleFlights = providers.find(provider => provider.name === 'Google Flights')
+    const remainingProviders = providers.filter(provider => provider.name !== 'Google Flights')
+    const googleResult = googleFlights ? [await runProvider(googleFlights)] : []
+    const attempts = [...googleResult, ...await Promise.all(remainingProviders.map(runProvider))]
+    await context.close().catch(() => undefined)
+    const offers = attempts.flatMap(attempt => attempt.offers)
     return json(oneWayResponseSchema.parse({ date: query.date, status: offers.length ? 'success' : attempts.some(a => a.status === 'error') ? 'error' : 'empty',
       message: offers.length ? 'Ofertas encontradas; a cobertura é parcial.' : 'Nenhuma oferta pôde ser validada.', offers, sources: attempts }))
   } catch (error) {
