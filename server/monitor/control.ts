@@ -25,7 +25,11 @@ function isLocal(req: IncomingMessage) {
 }
 
 async function systemctl(...args: string[]) {
-  return run('systemctl', ['--user', ...args], { timeout: 15000, maxBuffer: 8192 })
+  const uid = typeof process.getuid === 'function' ? process.getuid() : undefined
+  const env = !process.env.XDG_RUNTIME_DIR && uid !== undefined
+    ? { ...process.env, XDG_RUNTIME_DIR: `/run/user/${uid}` }
+    : process.env
+  return run('systemctl', ['--user', ...args], { timeout: 15000, maxBuffer: 8192, env })
 }
 
 export async function handleMonitorControl(req: IncomingMessage, res: ServerResponse) {

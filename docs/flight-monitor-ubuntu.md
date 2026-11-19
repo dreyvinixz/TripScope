@@ -91,11 +91,17 @@ O timer usa `OnCalendar=hourly` e `Persistent=true`: executa a cada hora cheia e
 Comandos úteis:
 
 ```bash
+export PATH="$HOME/.local/bin:$PATH"
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"      # necessário em algumas sessões SSH
+cd ~/TripScope
+npm run dev -- --host 127.0.0.1                    # abrir a interface de controle local
 systemctl --user start tripscope-flight-monitor.service  # executar agora
 systemctl --user stop tripscope-flight-monitor.timer      # suspender agendamento
 systemctl --user disable --now tripscope-flight-monitor.timer  # desativar
 journalctl --user -u tripscope-flight-monitor.service -n 60 --no-pager
 ```
+
+Feche o Vite com Ctrl+C quando terminar de usar o painel. Para abrir de outro computador, mantenha o Vite vinculado a `127.0.0.1` e crie um túnel SSH local, por exemplo `ssh -L 5173:127.0.0.1:5173 ginfolab@100.107.190.8`; depois acesse `http://localhost:5173`.
 
 ## Limites conhecidos
 
