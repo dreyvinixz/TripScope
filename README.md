@@ -69,7 +69,7 @@ npx playwright install chromium
 npm run dev
 ```
 
-Abra o endereço exibido no terminal. Para consultar uma versão compilada localmente, use `npm run build` seguido de `npm run preview`; as rotas do servidor também são iniciadas na pré-visualização. A pesquisa de ida consulta Decolar, GOL, Google Flights, Zupper, Voopter, Volar, OurTrip, MaxMilhas e 123milhas, sujeita à disponibilidade de cada site. O intervalo aceita de 1 a 31 dias e os links abrem a pesquisa no vendedor ou comparador. Os resultados não representam todo o mercado.
+Abra o endereço exibido no terminal. Para consultar uma versão compilada localmente, use `npm run build` seguido de `npm run preview`; as rotas do servidor também são iniciadas na pré-visualização. A pesquisa de ida consulta Decolar, Google Flights, Zupper, Voopter, Volar, OurTrip, MaxMilhas e 123milhas, sujeita à disponibilidade de cada site. O coletor GOL permanece no código, mas está desativado na lista de fontes ativas. O intervalo aceita de 1 a 31 dias e os links abrem a pesquisa no vendedor ou comparador. Os resultados não representam todo o mercado.
 
 A Decolar pode bloquear o navegador local. Opcionalmente, configure no ambiente do servidor `DECOLAR_BROWSER_CDP_URL` com o endereço CDP de um navegador remoto autorizado e ativo; sem essa variável, o coletor usa o navegador local. O endereço fornece acesso ao navegador e deve ser tratado como segredo: não o exponha no cliente, em logs ou em arquivos versionados. Sessões remotas podem expirar e sua disponibilidade em produção precisa ser verificada separadamente. O valor mostrado pela Decolar pode incluir cupom; confirme suas condições na página de resultados antes de comprar.
 

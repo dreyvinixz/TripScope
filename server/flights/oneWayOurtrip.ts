@@ -14,10 +14,10 @@ export async function collectOneWayOurtrip(page: Page, query: OneWayQuery) {
   const text = await cheapest.innerText()
   const price = /R\$\s*([\d.]+,\d{2})/.exec(text)?.[1]
   if (!price) return null
-  const match = page.getByText(`R$ ${price}`, { exact: true }).locator('visible=true').last()
+  const match = page.getByText(`R$ ${price}`, { exact: true }).locator(':visible').last()
   await match.click()
-  await page.getByText('Selecionar', { exact: true }).locator('visible=true').last().click()
-  const dialog = page.getByRole('dialog').locator('visible=true')
+  await page.getByText('Selecionar', { exact: true }).locator(':visible').last().click()
+  const dialog = page.getByRole('dialog').locator(':visible')
   await dialog.waitFor({ timeout: 15000 })
   const lines = (await dialog.innerText()).split(/\r?\n/).map(line => line.trim()).filter(Boolean)
   const total = lines.lastIndexOf('Total')
