@@ -69,7 +69,8 @@ async function main() {
   if (Number(process.versions.node.split('.')[0]) < 24 && !options.sample) {
     throw new Error('Instale Node.js 24 ou superior para importar os coletores TypeScript.');
   }
-  console.log(`TripScope: ${config.origin} -> ${config.destination}; ${dates.length} datas; modo ${options.sample ? 'simulação' : options.dryRun ? 'consulta sem envio' : 'WhatsApp'}.`);
+  const mode = options.sample ? 'simulação' : options.dryRun ? 'consulta sem envio' : process.env.WHATSAPP_TOKEN ? 'WhatsApp' : 'demonstração local sem token';
+  console.log(`TripScope: ${config.origin} -> ${config.destination}; ${dates.length} datas; modo ${mode}.`);
   const flights = options.sample ? null : await import('../server/flights/handleOneWay.ts');
   const results = [];
   for (const [index, date] of dates.entries()) {
