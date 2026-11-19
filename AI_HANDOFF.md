@@ -16,8 +16,8 @@
 
 ## Estado deste trabalho
 
-- Branch documental prevista: `docs/agents-trip-scope-2026-11-19`; confirme o commit e o PR atuais no GitHub antes de continuar.
-- Apenas documentação operacional foi proposta. Não foram modificados códigos, dependências, testes, deploy ou dados do produto.
+- Branch: `docs/agents-trip-scope-2026-11-19`; commit inicial `b8278f859c7b6af097383e4764c2b904d1d2f35f`; PR aberto: [#1](https://github.com/dreyvinixz/TripScope/pull/1). Confira a HEAD/CI do PR, pois podem mudar.
+- Apenas documentação operacional foi commitada. Não foram modificados códigos, dependências, testes, deploy ou dados do produto.
 - **Testes:** não executados nesta sessão de documentação; não inferir status atual da CI.
 - **Pontos de atenção:** `Roadmap.md` tem checklists históricos, inclusive itens com status potencialmente divergente da implementação atual. Confirmar no código/testes antes de afirmar que algo falta.
 - **Decisões novas duradouras:** registrar em `MEMORY.md` apenas se confirmadas.
