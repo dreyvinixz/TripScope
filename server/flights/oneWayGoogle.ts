@@ -25,7 +25,19 @@ export function parseOneWayGoogleCard(text: string, query: OneWayQuery) {
     !/^\d{1,2}:\d{2}$/.test(line) && !/^\d+h(?:\s|$)/.test(line) &&
     !/\bparadas?\b|\b\d+\s*kg\s*co2e\b|emiss(ões|oes)/i.test(line) && line !== '–' && line !== '-')
   if (!airline) return null
-  return { ...query, airline, priceCents, bookingUrl: oneWayGoogleFlightsUrl(query) }
+  return { ...query, airline: airline.replace(/\s*Operado por.*/i, '').trim(), priceCents, bookingUrl: oneWayGoogleFlightsUrl(query) }
+}
+
+export function cheapestGoogleOffersByAirline(cards: string[], query: OneWayQuery) {
+  const byAirline = new Map<string, NonNullable<ReturnType<typeof parseOneWayGoogleCard>>>()
+  for (const card of cards) {
+    const offer = parseOneWayGoogleCard(card, query)
+    if (!offer?.airline) continue
+    const key = offer.airline.toLocaleLowerCase('pt-BR')
+    const current = byAirline.get(key)
+    if (!current || offer.priceCents < current.priceCents) byAirline.set(key, offer)
+  }
+  return [...byAirline.values()].sort((a, b) => a.priceCents - b.priceCents)
 }
 
 export async function collectOneWayGoogleFlights(page: Page, query: OneWayQuery) {
@@ -33,8 +45,7 @@ export async function collectOneWayGoogleFlights(page: Page, query: OneWayQuery)
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 })
   await page.locator('div.KhL0De').first().waitFor({ timeout: 25000 })
   const body = await page.locator('body').innerText()
-  if (!body.includes(query.date)) return null
+  if (!body.includes(query.date)) return []
   const cards = await page.locator('div.KhL0De').allInnerTexts()
-  return cards.map(card => parseOneWayGoogleCard(card, query)).filter((offer): offer is NonNullable<typeof offer> => offer !== null)
-    .sort((a, b) => a.priceCents - b.priceCents)[0] ?? null
+  return cheapestGoogleOffersByAirline(cards, query)
 }

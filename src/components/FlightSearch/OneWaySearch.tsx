@@ -82,7 +82,7 @@ export function OneWaySearch() {
     {error && <p role="alert" className="error-message">{error}</p>}
     {total > 0 && <div className="flight-results" aria-live="polite">
       <h3>{loading ? 'Pesquisa em andamento' : cancelled ? 'Pesquisa cancelada' : 'Resultados encontrados'}{!loading && hasPriceFilter && ` · ${money(priceRange.minimumCents ?? 0)} a ${priceRange.maximumCents === null ? 'sem limite máximo' : money(priceRange.maximumCents)}`}</h3>
-      <p className="flight-results-note">{offers.length} de {allOffers.length} ofertas dentro da faixa de preço · {results.length} de {total} dias processados{cancelled ? ' · intervalo incompleto' : ''} · Google Flights, Zupper, Voopter, Volar, MaxMilhas, 123milhas e OurTrip. Google Flights e Voopter comparam parceiros; o Voopter abre resultados exatos e o Volar leva ao vendedor selecionado. MaxMilhas e 123milhas mostram valores no Pix; Zupper mostra o total com taxas no cartão; confira taxas e disponibilidade no vendedor antes de pagar. Preços e disponibilidade podem mudar.</p>
+      <p className="flight-results-note">{offers.length} de {allOffers.length} ofertas dentro da faixa de preço · {results.length} de {total} dias processados{cancelled ? ' · intervalo incompleto' : ''} · Decolar, GOL, Google Flights, Zupper, Voopter, Volar, MaxMilhas, 123milhas e OurTrip. Google Flights e Voopter comparam parceiros; o Voopter abre resultados exatos e o Volar leva ao vendedor selecionado. O preço da Decolar pode incluir cupom e está sujeito às condições exibidas no site. MaxMilhas e 123milhas mostram valores no Pix; Zupper mostra o total com taxas no cartão; confira taxas e disponibilidade no vendedor antes de pagar. Preços e disponibilidade podem mudar.</p>
       <form className="flight-price-filter" onSubmit={applyPriceFilter} aria-label="Filtro de preço dos resultados">
         <div><label htmlFor="one-way-min-price">Preço mínimo (R$)</label><input id="one-way-min-price" type="text" inputMode="decimal" value={minimumPrice} onChange={event => { setMinimumPrice(event.target.value); setError('') }} placeholder="Sem mínimo" /></div>
         <div><label htmlFor="one-way-max-price">Preço máximo (R$)</label><input id="one-way-max-price" type="text" inputMode="decimal" value={maximumPrice} onChange={event => { setMaximumPrice(event.target.value); setError('') }} placeholder="Sem máximo" /></div>
@@ -90,7 +90,7 @@ export function OneWaySearch() {
         <button className="button secondary" type="button" onClick={() => { setMinimumPrice(''); setMaximumPrice(''); setPriceRange({ minimumCents: null, maximumCents: null }); setError('') }}>Limpar filtro</button>
         <p className="flight-price-filter-hint">Informe valores em reais (ex.: 900,00). Deixe um campo vazio para não limitar aquele lado da faixa.</p>
       </form>
-      {offers.length > 0 && <ul className="flight-offer-list">{offers.map(offer => <li className="flight-offer" key={`${offer.source}-${offer.date}-${offer.seller ?? ''}-${offer.priceCents}`}>
+      {offers.length > 0 && <ul className="flight-offer-list">{offers.map(offer => <li className="flight-offer" key={`${offer.source}-${offer.date}-${offer.airline}-${offer.seller ?? ''}-${offer.priceCents}`}>
         <div className="flight-offer-main"><span className="flight-offer-source">{offer.source}</span><strong>{money(offer.priceCents)}</strong></div>
         <p>{label(offer.date)} · {offer.airline}{offer.seller ? ` · vendedor: ${offer.seller}` : ''}</p><p>{offer.origin} → {offer.destination} · somente ida</p>
         <a className="button secondary" href={offer.bookingUrl} target="_blank" rel="noreferrer">{offer.source === 'Voopter' ? 'Ver oferta no Voopter ↗' : offer.source === 'Volar' ? `Comprar em ${offer.seller} ↗` : 'Ver voos no site ↗'}</a>
@@ -98,7 +98,7 @@ export function OneWaySearch() {
       {!loading && !offers.length && <p className="flight-no-offers">{allOffers.length && hasPriceFilter ? 'Nenhuma oferta encontrada dentro da faixa de preço selecionada.' : 'Nenhuma oferta validada no período consultado.'}</p>}
       <details className="flight-sources"><summary>Estado de cada data</summary><ul>{[...results].sort((a, b) => a.date.localeCompare(b.date)).map(result =>
         <li key={result.date}><div><strong>{label(result.date)}</strong><small>{result.message}</small>{result.sources.map(source => <small key={source.name}>{source.name}: {source.status === 'success' ? 'oferta encontrada' : source.status === 'empty' ? 'sem oferta validada' : 'falha na consulta'}</small>)}</div></li>)}</ul></details>
-      <p className="flight-results-note">Ainda não há preço direto validado nesta busca para Decolar, LATAM, Azul, GOL, Mundi, Trip.com, Skyscanner e Fly Mundo. O Google Flights pode incluir ofertas de companhias e parceiros; confira o vendedor e as condições no link antes de comprar.</p>
+      <p className="flight-results-note">Ainda não há preço direto validado nesta busca para {allOffers.some(offer => offer.source === 'Decolar') ? '' : 'Decolar, '}LATAM, Azul{allOffers.some(offer => offer.source === 'GOL') ? '' : ', GOL'}, Skyscanner e Fly Mundo. O Volar pode direcionar para Trip.com quando esse vendedor tiver a menor oferta. O Google Flights pode incluir ofertas de companhias e parceiros. Confira o vendedor e as condições no link antes de comprar.</p>
     </div>}
   </section>
 }

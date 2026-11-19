@@ -10,6 +10,8 @@ import { collectOneWayGoogleFlights } from './oneWayGoogle.ts'
 import { collectOneWayZupper } from './oneWayZupper.ts'
 import { collectOneWayVoopter } from './oneWayVoopter.ts'
 import { collectOneWayVolar } from './oneWayVolar.ts'
+import { collectOneWayGol } from './oneWayGol.ts'
+import { collectOneWayDecolar } from './oneWayDecolar.ts'
 import type { OneWayQuery } from './oneWayMaxmilhas.ts'
 
 const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), {
@@ -62,6 +64,8 @@ export async function handleOneWay(request: Request): Promise<Response> {
       { name: 'MaxMilhas' as const, collect: collectOneWayMaxmilhas },
       { name: '123milhas' as const, collect: collectOneWay123 },
       { name: 'OurTrip' as const, collect: collectOneWayOurtrip },
+      { name: 'GOL' as const, collect: collectOneWayGol },
+      { name: 'Decolar' as const, collect: (page, query) => collectOneWayDecolar(page, query, process.env.DECOLAR_BROWSER_CDP_URL) },
     ]
     // Use a single shared context — avoids creating separate browser contexts per
     // provider, reducing Chromium process overhead while keeping page isolation.
@@ -73,7 +77,10 @@ export async function handleOneWay(request: Request): Promise<Response> {
         const found: CollectedOffer[] = collected === null ? [] : isCollectedOfferArray(collected) ? collected : [collected]
         const offers = found.map(offer => ({ ...offer, source: provider.name }))
         return { name: provider.name, status: offers.length ? 'success' as const : 'empty' as const, offers }
-      } catch { return { name: provider.name, status: 'error' as const, offers: [] } }
+      } catch (error) {
+        console.error('flight_provider_error', provider.name, error instanceof Error ? error.message : 'erro desconhecido')
+        return { name: provider.name, status: 'error' as const, offers: [] }
+      }
       finally { await page.close().catch(() => undefined) }
     }
     // Google's results page is heavier; load it alone before opening the direct sellers.
