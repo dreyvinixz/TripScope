@@ -62,6 +62,15 @@ npm run dev
 
 Abra o endereço mostrado pelo Vite. Para testar o Gemini localmente, copie `.env.example` para `.env.local`, defina uma chave válida do Gemini e reinicie o Vite. A chave fica no servidor: nunca use o prefixo `VITE_`, nem a inclua no código ou no relatório. As quatro APIs públicas funcionam sem chave.
 
+Para a busca de passagens, instale também o navegador usado pelo servidor e mantenha o Vite aberto:
+
+```powershell
+npx playwright install chromium
+npm run dev
+```
+
+Abra o endereço exibido no terminal. Para consultar uma versão compilada localmente, use `npm run build` seguido de `npm run preview`; as rotas do servidor também são iniciadas na pré-visualização. A pesquisa de ida consulta OurTrip, MaxMilhas e 123milhas, sujeita à disponibilidade dos sites. O intervalo aceita de 1 a 31 dias e os links abrem a pesquisa no vendedor. Outras fontes podem estar bloqueadas e os resultados não representam todo o mercado.
+
 ## Verificação
 
 ```powershell

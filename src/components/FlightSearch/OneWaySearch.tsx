@@ -1,0 +1,94 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { oneWayDates } from '../../../server/flights/oneWayRange'
+import { searchOneWayDate } from '../../services/oneWayFlightsService'
+import type { OneWayResponse } from '../../types/oneWayFlights'
+import { isPriceInRange, parsePriceRange, type PriceRange } from '../../utils/priceRange'
+
+const today = () => new Date().toISOString().slice(0, 10)
+const defaultDeparture = () => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+const label = (date: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00Z`))
+const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100)
+
+export function OneWaySearch() {
+  const [origin, setOrigin] = useState('')
+  const [destination, setDestination] = useState('')
+  const [start, setStart] = useState(defaultDeparture)
+  const [end, setEnd] = useState(defaultDeparture)
+  const [minimumPrice, setMinimumPrice] = useState('')
+  const [maximumPrice, setMaximumPrice] = useState('')
+  const [priceRange, setPriceRange] = useState<PriceRange>({ minimumCents: null, maximumCents: null })
+  const [results, setResults] = useState<OneWayResponse[]>([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(false)
+  const [cancelled, setCancelled] = useState(false)
+  const [error, setError] = useState('')
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => () => controller.current?.abort(), [])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    let dates: string[]
+    try { dates = oneWayDates(start, end, today()) } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Intervalo inválido.')
+      return
+    }
+    let nextPriceRange: PriceRange
+    try { nextPriceRange = parsePriceRange(minimumPrice, maximumPrice) } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Faixa de preço inválida.')
+      return
+    }
+    if (origin.trim().toUpperCase() === destination.trim().toUpperCase()) { setError('Origem e destino devem ser diferentes.'); return }
+    controller.current?.abort()
+    const next = new AbortController()
+    controller.current = next
+    setError(''); setResults([]); setPriceRange(nextPriceRange); setTotal(dates.length); setCancelled(false); setLoading(true)
+    let cursor = 0
+    async function worker() {
+      while (cursor < dates.length && !next.signal.aborted) {
+        const date = dates[cursor++]
+        let result: OneWayResponse
+        try { result = await searchOneWayDate(origin, destination, date, next.signal) }
+        catch (reason) { result = { date, status: 'error', message: reason instanceof Error ? reason.message : 'Não foi possível acessar o servidor de pesquisa.', offers: [], sources: [] } }
+        if (!next.signal.aborted) setResults(current => [...current, result])
+      }
+    }
+    await Promise.all([worker(), worker()])
+    if (!next.signal.aborted) setLoading(false)
+  }
+
+  const allOffers = results.flatMap(result => result.offers).sort((a, b) => a.priceCents - b.priceCents)
+  const offers = allOffers.filter(offer => isPriceInRange(offer.priceCents, priceRange))
+  const hasPriceFilter = priceRange.minimumCents !== null || priceRange.maximumCents !== null
+  return <section className="flight-search-section no-print" aria-labelledby="one-way-title">
+    <div className="flight-search-heading"><p className="eyebrow">PASSAGENS / SOMENTE IDA</p>
+      <h2 id="one-way-title">Encontre a melhor data para viajar.</h2>
+      <p className="muted">Escolha o primeiro e o último dia de embarque. Pesquisaremos cada data do intervalo.</p></div>
+    <form className="flight-search-form" onSubmit={event => { void submit(event) }}>
+      <div className="flight-search-fields">
+        <div><label htmlFor="one-way-origin">Origem · IATA</label><input id="one-way-origin" value={origin} onChange={event => setOrigin(event.target.value.toUpperCase())} placeholder="POA" pattern="[A-Za-z]{3}" maxLength={3} required /></div>
+        <div><label htmlFor="one-way-destination">Destino · IATA</label><input id="one-way-destination" value={destination} onChange={event => setDestination(event.target.value.toUpperCase())} placeholder="MAB" pattern="[A-Za-z]{3}" maxLength={3} required /></div>
+        <div><label htmlFor="one-way-start">Embarque a partir de</label><input id="one-way-start" type="date" min={today()} value={start} onChange={event => { setStart(event.target.value); setError('') }} required /></div>
+        <div><label htmlFor="one-way-end">Até</label><input id="one-way-end" type="date" min={start} value={end} onChange={event => { setEnd(event.target.value); setError('') }} required /></div>
+        <div><label htmlFor="one-way-min-price">Preço mínimo (R$)</label><input id="one-way-min-price" type="number" min="0" step="0.01" inputMode="decimal" value={minimumPrice} onChange={event => { setMinimumPrice(event.target.value); setError('') }} placeholder="Sem mínimo" /></div>
+        <div><label htmlFor="one-way-max-price">Preço máximo (R$)</label><input id="one-way-max-price" type="number" min="0" step="0.01" inputMode="decimal" value={maximumPrice} onChange={event => { setMaximumPrice(event.target.value); setError('') }} placeholder="Sem máximo" /></div>
+      </div>
+      <button className="button primary" type="submit" disabled={loading}>{loading ? 'Pesquisando…' : 'Buscar passagens de ida'}</button>
+      {loading && <button type="button" className="button secondary" onClick={() => { controller.current?.abort(); setCancelled(true); setLoading(false) }}>Cancelar</button>}
+      <p className="flight-search-caption">Você pode buscar de 1 até 31 dias por vez (31 é o máximo), incluindo as duas datas · 1 adulto · classe econômica</p>
+    </form>
+    {error && <p role="alert" className="error-message">{error}</p>}
+    {total > 0 && <div className="flight-results" aria-live="polite">
+      <h3>{loading ? 'Pesquisa em andamento' : cancelled ? 'Pesquisa cancelada' : 'Resultados encontrados'}{!loading && hasPriceFilter && ` · ${money(priceRange.minimumCents ?? 0)} a ${priceRange.maximumCents === null ? 'sem limite máximo' : money(priceRange.maximumCents)}`}</h3>
+      <p className="flight-results-note">{offers.length} de {allOffers.length} ofertas dentro da faixa de preço · {results.length} de {total} dias processados{cancelled ? ' · intervalo incompleto' : ''} · MaxMilhas, 123milhas e OurTrip · taxas incluídas. MaxMilhas e 123milhas mostram valores no Pix; confirme as condições na OurTrip. As páginas podem conter outros voos; preços e disponibilidade podem mudar. O link abre a busca da data no vendedor.</p>
+      {offers.length > 0 && <ul className="flight-offer-list">{offers.map(offer => <li className="flight-offer" key={`${offer.source}-${offer.date}-${offer.priceCents}`}>
+        <div className="flight-offer-main"><span className="flight-offer-source">{offer.source}</span><strong>{money(offer.priceCents)}</strong></div>
+        <p>{label(offer.date)} · {offer.airline}</p><p>{offer.origin} → {offer.destination} · somente ida</p>
+        <a className="button secondary" href={offer.bookingUrl} target="_blank" rel="noreferrer">Ver voos no site ↗</a>
+      </li>)}</ul>}
+      {!loading && !offers.length && <p className="flight-no-offers">{allOffers.length && hasPriceFilter ? 'Nenhuma oferta encontrada dentro da faixa de preço selecionada.' : 'Nenhuma oferta validada no período consultado.'}</p>}
+      <details className="flight-sources"><summary>Estado de cada data</summary><ul>{[...results].sort((a, b) => a.date.localeCompare(b.date)).map(result =>
+        <li key={result.date}><div><strong>{label(result.date)}</strong><small>{result.message}</small>{result.sources.map(source => <small key={source.name}>{source.name}: {source.status === 'success' ? 'oferta encontrada' : source.status === 'empty' ? 'sem oferta validada' : 'falha na consulta'}</small>)}</div></li>)}</ul></details>
+      <p className="flight-results-note">Decolar, LATAM, Azul e GOL bloquearam o acesso automatizado; Trip.com e Skyscanner solicitaram verificação no teste de 19/11/2026. Suas ofertas não estão incluídas nesta comparação.</p>
+    </div>}
+  </section>
+}

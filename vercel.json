@@ -7,6 +7,14 @@
     "api/gemini.ts": {
       "maxDuration": 60,
       "includeFiles": "{server/gemini.ts,src/types/travel.ts}"
+    },
+    "api/flights.ts": {
+      "maxDuration": 60,
+      "includeFiles": "{server/flights/**,node_modules/@sparticuz/chromium/bin/**}"
+    },
+    "api/flights-one-way.ts": {
+      "maxDuration": 60,
+      "includeFiles": "{server/flights/**,node_modules/@sparticuz/chromium/bin/**}"
     }
   },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],

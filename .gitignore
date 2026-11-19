@@ -14,5 +14,6 @@ test-results/
 !.env.example
 
 *.log
+*.mjs
 .DS_Store
 Thumbs.db
