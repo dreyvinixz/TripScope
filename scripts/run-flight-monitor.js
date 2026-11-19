@@ -4,8 +4,8 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { validateMonitorConfig, datesForRun, makeReport, formatWhatsappText, todayInSaoPaulo } from '../server/monitor/digest.js';
-import { sendWhatsAppReport } from '../server/monitor/whatsapp.js';
+import { validateMonitorConfig, datesForRun, makeReport, formatFlightReport, todayInSaoPaulo } from '../server/monitor/digest.js';
+import { sendDiscordReport } from '../server/monitor/discord.js';
 
 function optionsFrom(argv) {
   const options = { config: 'config/flight-monitor.json', dryRun: false, sample: false };
@@ -69,7 +69,7 @@ async function main() {
   if (Number(process.versions.node.split('.')[0]) < 24 && !options.sample) {
     throw new Error('Instale Node.js 24 ou superior para importar os coletores TypeScript.');
   }
-  const mode = options.sample ? 'simulação' : options.dryRun ? 'consulta sem envio' : process.env.WHATSAPP_TOKEN ? 'WhatsApp' : 'demonstração local sem token';
+  const mode = options.sample ? 'simulação' : options.dryRun ? 'consulta sem envio' : process.env.DISCORD_WEBHOOK_URL ? 'Discord' : 'demonstração local sem webhook';
   console.log(`TripScope: ${config.origin} -> ${config.destination}; ${dates.length} datas; modo ${mode}.`);
   const flights = options.sample ? null : await import('../server/flights/handleOneWay.ts');
   const results = [];
@@ -77,12 +77,12 @@ async function main() {
     results.push(await searchOneDate(date, index, dates, options, config, flights));
   }
   const report = makeReport(config, dates, results);
-  if (options.dryRun || !process.env.WHATSAPP_TOKEN) {
-    console.log('\n' + (options.sample ? '[SIMULAÇÃO — VALORES FICTÍCIOS]\n' : '[SEM ENVIO]\n') + formatWhatsappText(report));
+  if (options.dryRun || !process.env.DISCORD_WEBHOOK_URL) {
+    console.log('\n' + (options.sample ? '[SIMULAÇÃO — VALORES FICTÍCIOS]\n' : '[SEM ENVIO]\n') + formatFlightReport(report));
     return report.failedDates ? 'partial' : report.top.length ? 'success' : 'empty';
   }
-  await sendWhatsAppReport(report);
-  console.log(`WhatsApp Cloud API aceitou o relatório: ${report.top.length} ofertas, ${results.length} datas. Entrega não confirmada.`);
+  await sendDiscordReport(report);
+  console.log(`Discord aceitou o relatório: ${report.top.length} ofertas, ${results.length} datas.`);
   return report.failedDates ? 'partial' : report.top.length ? 'success' : 'empty';
 }
 

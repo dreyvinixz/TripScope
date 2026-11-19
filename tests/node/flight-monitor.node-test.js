@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   validateMonitorConfig, datesForRun, todayInSaoPaulo, topFiveOffers, makeReport,
-  formatWhatsappText, templateBodyParameters,
+  formatFlightReport,
 } from '../../server/monitor/digest.js';
-import { buildWhatsAppRequest, sendWhatsAppReport } from '../../server/monitor/whatsapp.js';
+import { buildDiscordRequest, sendDiscordReport } from '../../server/monitor/discord.js';
 
 const raw = { origin: 'poa', destination: 'mab', startDate: '2026-12-01', endDate: '2026-12-03' };
 const config = validateMonitorConfig(raw);
@@ -43,52 +43,47 @@ test('ordena top 5, remove duplicatas e rejeita rotas, links e preços inválido
   assert.deepEqual(topFiveOffers(input, filtered).map(o => o.priceCents), [92000, 98000, 100000]);
 });
 
-test('mensagem e template exibem links, cinco posições e status parcial', () => {
+test('relatório local exibe links e sinaliza cobertura parcial', () => {
   const dates = datesForRun(config, '2026-12-01');
   const results = [{ date: dates[0], status: 'success', offers: [offer(dates[0], 89990)] },
     { date: dates[1], status: 'error', offers: [] }];
   const report = makeReport(config, dates, results, new Date('2026-11-19T16:00:00Z'));
-  const message = formatWhatsappText(report);
+  const message = formatFlightReport(report);
   assert.match(message, /R\$\s*899,90/);
   assert.match(message, /https:\/\/ourtrip.com.br/);
   assert.match(message, /2\/3/);
   assert.match(message, /cobertura parcial/i);
-  const slots = templateBodyParameters(report);
-  assert.equal(slots.length, 8);
-  assert.match(slots[2], /https:\/\/ourtrip.com.br/);
-  assert.equal(slots[3], '—');
 });
 
-const env = {
-  WHATSAPP_TOKEN: 'test-token', WHATSAPP_PHONE_NUMBER_ID: '12345678',
-  WHATSAPP_TO: '5511999999999', WHATSAPP_TEMPLATE_NAME: 'tripscope_top5',
-  WHATSAPP_TEMPLATE_LANGUAGE: 'pt_BR',
-};
+const env = { DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/123456789012345678/test-webhook-secret' };
 
-test('monta requisição Cloud API sem expor token no corpo e sem enviar em teste', async () => {
+test('monta embed de Discord com Top 5, links clicáveis e menções desativadas', async () => {
   const dates = datesForRun(config, '2026-12-01');
-  const report = makeReport(config, dates, []);
-  const { url, init } = buildWhatsAppRequest(report, env);
-  assert.equal(url, 'https://graph.facebook.com/v27.0/12345678/messages');
+  const report = makeReport(config, dates, [{ date: dates[0], status: 'success', offers: [
+    offer(dates[0], 89990), offer(dates[0], 90990, 'Decolar'),
+  ] }], new Date('2026-11-19T16:00:00Z'));
+  const { url, init } = buildDiscordRequest(report, env);
+  assert.equal(url, `${env.DISCORD_WEBHOOK_URL}?wait=true`);
   const payload = JSON.parse(init.body);
-  assert.equal(payload.type, 'template');
-  assert.equal(payload.template.components[0].parameters.length, 8);
-  assert.equal(JSON.stringify(payload).includes('test-token'), false);
+  assert.equal(payload.embeds[0].fields.length, 2);
+  assert.match(payload.embeds[0].fields[0].value, /\[Ver passagem \/ vendedor\]\(https:\/\/ourtrip.com.br/);
+  assert.deepEqual(payload.allowed_mentions, { parse: [] });
   let called = false;
-  await sendWhatsAppReport(report, { env, fetchImpl: async () => { called = true; return { ok: true }; } });
+  await sendDiscordReport(report, { env, fetchImpl: async (_url, request) => {
+    called = true; assert.equal(request.method, 'POST'); return { ok: true };
+  } });
   assert.equal(called, true);
-  await assert.rejects(() => sendWhatsAppReport(report, {
+  await assert.rejects(() => sendDiscordReport(report, {
     env, fetchImpl: async () => ({ ok: false, status: 403 }),
-  }), /HTTP 403/);
-  assert.throws(() => buildWhatsAppRequest(report, { ...env, WHATSAPP_TO: '+XX' }), /número WhatsApp/);
+  }), /Discord retornou HTTP 403/);
+  assert.throws(() => buildDiscordRequest(report, { DISCORD_WEBHOOK_URL: 'https://example.com/hook' }), /webhook válido/);
+  assert.throws(() => buildDiscordRequest(report, {}), /webhook válido/);
 });
 
-test('modo texto é explícito e não o padrão do monitor horário', () => {
+test('Discord envia um aviso com embed quando nenhuma oferta foi validada', () => {
   const report = makeReport(config, datesForRun(config, '2026-12-01'), []);
-  const { init } = buildWhatsAppRequest(report, { ...env, WHATSAPP_MODE: 'text' });
-  assert.equal(JSON.parse(init.body).type, 'text');
-  assert.match(JSON.parse(init.body).text.body, /Nenhuma oferta/);
-  assert.match(templateBodyParameters(report)[2], /Nenhuma oferta validada/);
+  const { init } = buildDiscordRequest(report, env);
+  assert.match(JSON.parse(init.body).embeds[0].fields[0].name, /Nenhuma oferta validada/);
 });
 
 test('timer mantém agendamento horário persistente', async () => {

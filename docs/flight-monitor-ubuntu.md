@@ -46,29 +46,25 @@ node scripts/run-flight-monitor.js --sample
 node scripts/run-flight-monitor.js --dry-run
 ```
 
-`--sample` **não acessa sites** e imprime preços **fictícios**, sem envio. `--dry-run` pesquisa os sites de verdade mas **não envia WhatsApp**. Sem token, a execução imprime o relatório no terminal. Com credenciais, envia pela Cloud API. As datas são consultadas sequencialmente com o mesmo navegador; os fornecedores de cada data têm falhas independentes.
+`--sample` **não acessa sites** e imprime preços **fictícios**, sem envio. `--dry-run` pesquisa os sites de verdade mas **não envia notificações**. Sem webhook, a execução imprime o relatório no terminal. Com webhook configurado, envia um embed para o Discord. As datas são consultadas sequencialmente; falhas de vendedores são independentes.
 
-## 3. WhatsApp Cloud API
+## 3. Notificações no Discord
 
-Para envio automático iniciado pelo monitor (fora da janela de conversa de 24 horas), configure um **template aprovado** no WhatsApp Manager. O adaptador envia oito parâmetros posicionais. Sugestão de corpo do template `tripscope_top5`, em português (Brasil):
+Use um **webhook de entrada** no canal onde quer receber os alertas. Não é necessário criar bot, hospedar serviço ou instalar biblioteca adicional.
 
-```text
-Monitor TripScope para {{1}}, no período {{2}}.
-Top 5 preços observados:
-1. {{3}}
-2. {{4}}
-3. {{5}}
-4. {{6}}
-5. {{7}}
-Consulta: {{8}}.
-Preços podem mudar. Confirme as condições nos links antes de comprar.
+No Discord: abra **Configurações do canal → Integrações → Webhooks → Novo webhook**, escolha o canal e copie a URL. A disponibilidade do menu depende das permissões do servidor/canal.
+
+No Ubuntu, abra o arquivo local privado e configure a URL copiada:
+
+```bash
+nano config/flight-monitor.env
 ```
 
-Os parâmetros 3–7 contêm data, preço, companhia, vendedor e URL. Posições sem oferta recebem um traço. **Aprovação e renderização de URLs dependem da Meta**; não há garantia de que esse template será aprovado exatamente como apresentado. Modifique o template/adaptador conforme necessário. Teste primeiro com destinatário autorizado e conta configurada. Pode haver cobrança por mensagem.
+```dotenv
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/ID/TOKEN
+```
 
-Sem credenciais, deixe `WHATSAPP_TOKEN` vazio: a execução imprime a mensagem de demonstração no terminal e não faz chamada de envio. Para habilitar mensagens reais, configure `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TO` (DDI + DDD + número), `WHATSAPP_TEMPLATE_NAME` e `WHATSAPP_TEMPLATE_LANGUAGE` em `config/flight-monitor.env`. O script usa a API `POST /<PHONE_NUMBER_ID>/messages` da Meta e nunca imprime a credencial. O sucesso HTTP indica aceitação, **não confirmação da entrega**.
-
-`WHATSAPP_MODE=text` existe apenas para testar em uma janela de atendimento válida; não é apropriado como padrão do agendamento horário.
+Salve e mantenha o arquivo acessível somente pelo usuário (`chmod 600 config/flight-monitor.env`). A URL do webhook é uma credencial: não a envie por chat, não a publique e não a versione. Sem URL, o monitor imprime o resumo no journal e não faz chamada externa. O webhook envia uma mensagem por execução; a cada hora, o monitor pode postar novamente os resultados encontrados.
 
 ## 4. Ativar horário com systemd (serviço de usuário)
 
@@ -108,4 +104,4 @@ Feche o Vite com Ctrl+C quando terminar de usar o painel. Para abrir de outro co
 - A consulta de até 31 dias pode demorar vários minutos. São nove fontes por data, sujeitas a bloqueio, CAPTCHA e mudanças nos sites. Nenhuma técnica de contorno é implementada.
 - Os preços representam **ofertas observadas em cada rodada**, não o mercado inteiro, e incluem diferentes meios de pagamento. A URL pode ser somente uma pesquisa.
 - A configuração e as credenciais ficam no computador Ubuntu. Os controles administrativos atendem apenas conexões locais e exigem origem local correspondente para alterações.
-- A instalação no Ubuntu pode ser feita sem credenciais; sem token o monitor apenas imprime a mensagem. O envio real ao WhatsApp depende de credenciais válidas e template aprovado pela Meta.
+- A instalação no Ubuntu pode ser feita sem webhook; sem URL configurada o monitor apenas imprime a mensagem. O envio real depende de um webhook Discord válido e de permissão para postar no canal selecionado.

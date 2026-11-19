@@ -101,7 +101,7 @@ export function makeReport(config, dates, results, now = new Date()) {
   };
 }
 
-export function formatWhatsappText(report) {
+export function formatFlightReport(report) {
   const { config, top, dates, results, failedDates } = report;
   const lines = [
     'TripScope | Top 5 menores preços observados',
@@ -119,21 +119,4 @@ export function formatWhatsappText(report) {
   }
   lines.push('Cobertura parcial. Preços e condições podem mudar; confirme no vendedor. Alguns links abrem a busca, não a tarifa específica.');
   return lines.join('\n');
-}
-
-// Template posicional de 8 parâmetros, descrito em docs/flight-monitor-ubuntu.md.
-export function templateBodyParameters(report) {
-  const { config, top, dates, results, failedDates } = report;
-  const slots = Array.from({ length: 5 }, (_, index) => {
-    const offer = top[index];
-    return offer
-      ? `${day(offer.date)} | ${brl(offer.priceCents)} | ${offer.airline} | ${offer.source}${offer.seller ? ' / ' + offer.seller : ''} | ${offer.bookingUrl}`
-      : index === 0 && top.length === 0 ? 'Nenhuma oferta validada nesta consulta.' : '—';
-  });
-  return [
-    `${config.origin} → ${config.destination}`,
-    `${day(config.startDate)} a ${day(config.endDate)}`,
-    ...slots,
-    `${when(report.generatedAt)} | ${results.length}/${dates.length} datas${failedDates ? ` | ${failedDates} falhas` : ''} | cobertura parcial`,
-  ];
 }

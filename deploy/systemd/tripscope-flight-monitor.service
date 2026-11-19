@@ -1,5 +1,5 @@
 [Unit]
-Description=TripScope - consulta de passagens e resumo WhatsApp
+Description=TripScope - consulta de passagens e resumo Discord
 Wants=network-online.target
 After=network-online.target
 
