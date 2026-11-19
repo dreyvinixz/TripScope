@@ -140,7 +140,7 @@ test('busca cidade inexistente e exibe erro amigável', async ({ page }) => {
   await destination.press('Enter')
 
   await expect(page.getByRole('alert')).toContainText('Não encontramos esse destino.')
-  await expect(page.getByRole('heading', { name: 'Descubra.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Encontre a melhor data para viajar.' })).toBeVisible()
 })
 
 test('mantém somente Paris quando uma nova busca começa antes de Tokyo terminar', async ({ page }) => {
@@ -202,7 +202,7 @@ test('exibe fallbacks do país quando capital, idioma e moeda estão ausentes', 
   await expect(country).toContainText('Não informada')
   await expect(country).toContainText('Não informados')
   await expect(page.getByRole('region', { name: 'Clima atual' })).toContainText('25°C')
-  await expect(page.getByRole('region', { name: 'Seu dinheiro por lá' }).getByRole('alert')).toContainText('não informa uma moeda compatível')
+  await expect(page.getByRole('region', { name: 'Seu dinheiro por lá' }).getByRole('alert')).toContainText('Câmbio indisponível: não foi possível determinar a moeda deste destino.')
 })
 
 test('valida valor monetário e usa separador decimal local sem nova requisição', async ({ page }) => {
@@ -287,18 +287,18 @@ test('persiste histórico, favorito e tema após reload', async ({ page }) => {
   await destination.press('Enter')
   await expect(page.locator('#destination-title')).toContainText('Tokyo')
   const saved = page.getByRole('region', { name: 'Destinos salvos' })
-  await expect(saved.getByRole('button', { name: 'Tokyo', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '★ Favoritar' }).click()
-  await expect(saved.getByRole('button', { name: '★ Tokyo', exact: true })).toBeVisible()
+  await expect(saved.getByRole('button', { name: 'Tokyo', exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Favoritar' }).click()
+  await expect(saved.getByRole('button', { name: 'Tokyo', exact: true })).toHaveCount(2)
   await page.getByRole('button', { name: 'Ativar modo escuro' }).click()
   await expect.poll(() => page.locator('html').getAttribute('data-theme')).toBe('dark')
 
   await page.reload()
   const savedAfterReload = page.getByRole('region', { name: 'Destinos salvos' })
-  await expect(savedAfterReload.getByRole('button', { name: 'Tokyo', exact: true })).toBeVisible()
-  await expect(savedAfterReload.getByRole('button', { name: '★ Tokyo', exact: true })).toBeVisible()
+  await expect(savedAfterReload.getByRole('button', { name: 'Tokyo', exact: true }).first()).toBeVisible()
+  await expect(savedAfterReload.getByRole('button', { name: 'Tokyo', exact: true })).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Ativar modo claro' })).toBeVisible()
-  await page.getByRole('button', { name: '★ Tokyo' }).click()
+  await page.getByRole('button', { name: 'Tokyo', exact: true }).last().click()
   await expect(page.locator('#destination-title')).toContainText('Tokyo')
 })
 

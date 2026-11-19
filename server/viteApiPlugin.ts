@@ -1,10 +1,11 @@
 import type { Plugin, ViteDevServer, PreviewServer } from 'vite'
 import { loadEnv } from 'vite'
 import { handleGemini } from './gemini.ts'
-import { handleFlights } from './flights/handle.ts'
 import { handleOneWay } from './flights/handleOneWay.ts'
+import { handleMonitorControl } from './monitor/control.ts'
 import { Readable } from 'node:stream'
 function configureApi(server: ViteDevServer | PreviewServer): void {
+      server.middlewares.use('/api/flight-monitor', (req, res) => { void handleMonitorControl(req, res) })
       const env = loadEnv(server.config.mode, server.config.root, '')
       process.env.GEMINI_API_KEY ??= env.GEMINI_API_KEY
       process.env.GEMINI_MODEL ??= env.GEMINI_MODEL
@@ -24,20 +25,8 @@ function configureApi(server: ViteDevServer | PreviewServer): void {
           res.end(await response.text())
         })().catch(() => { res.writeHead(500); res.end('Serviço indisponível.') })
       })
-      server.middlewares.use('/api/flights', (req, res) => {
-        void (async () => {
-          const origin = `http://${req.headers.host ?? 'localhost'}`
-          const request = new Request(`${origin}/api/flights`, {
-            method: req.method,
-            headers: new Headers(Object.entries(req.headers).flatMap(([name, value]) => value ? [[name, String(value)]] : [])),
-            ...(!['GET', 'HEAD'].includes(req.method ?? 'GET')
-              ? { body: Readable.toWeb(req) as ReadableStream<Uint8Array>, duplex: 'half' } : {}),
-          })
-          const response = await handleFlights(request)
-          res.writeHead(response.status, Object.fromEntries(response.headers))
-          res.end(await response.text())
-        })().catch(() => { res.writeHead(500); res.end('Serviço indisponível.') })
-      })
+      // A API antiga de ida e volta permanece no repositório, mas fica desativada
+      // no ambiente local enquanto a aplicação usa somente passagens de ida.
       server.middlewares.use('/api/gemini', (req, res) => {
         void (async () => {
           const origin = `http://${req.headers.host ?? 'localhost'}`

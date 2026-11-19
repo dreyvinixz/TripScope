@@ -1,5 +1,28 @@
 import { expect, test } from '@playwright/test'
 
+test('controla o monitor local usando a rota e o intervalo informados', async ({ page }) => {
+  const actions: Array<{ action: string; config?: { origin: string; destination: string; startDate: string; endDate: string } }> = []
+  await page.route('**/api/flight-monitor', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { enabled: true, running: false, lastRun: { completedAt: '2026-11-19T15:00:00Z', status: 'success' } } })
+    actions.push(route.request().postDataJSON() as typeof actions[number])
+    await route.fulfill({ json: { ok: true } })
+  })
+  await page.goto('/')
+  await page.getByLabel('Origem · IATA').first().fill('POA')
+  await page.getByLabel('Destino · IATA').first().fill('MAB')
+  await page.getByLabel('Embarque a partir de').fill('2026-12-03')
+  await page.getByLabel('Até', { exact: true }).fill('2026-12-05')
+  await page.getByRole('button', { name: 'Ativar monitoramento' }).click()
+  await expect(page.getByText('Monitoramento ativado.')).toBeVisible()
+  await page.getByRole('button', { name: 'Executar agora' }).click()
+  await expect(page.getByText('Execução solicitada.')).toBeVisible()
+  await page.getByRole('button', { name: 'Parar monitoramento' }).click()
+  await expect(page.getByText('Monitoramento parado.')).toBeVisible()
+  expect(actions.map(action => action.action)).toEqual(['activate', 'run', 'stop'])
+  expect(actions[0].config).toEqual({ origin: 'POA', destination: 'MAB', startDate: '2026-12-03', endDate: '2026-12-05' })
+  await expect(page.getByText(/Agendamento ativo/)).toBeVisible()
+})
+
 test('exibe a oferta da Decolar e o link da pesquisa exata', async ({ page }) => {
   await page.route('**/api/flights-one-way', async route => {
     const query = route.request().postDataJSON() as { date: string; origin: string; destination: string }

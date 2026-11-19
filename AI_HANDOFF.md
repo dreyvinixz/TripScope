@@ -1,12 +1,15 @@
 # AI_HANDOFF — TripScope / TravelAI
 
-## Monitor Ubuntu / WhatsApp — 2026-11-19 (primeira etapa)
+## Monitor Ubuntu / WhatsApp — retomada 2026-11-19
 
-- Implementação em `feat/ubuntu-hourly-flight-monitor-2026-11-19`, derivada de `fix/ci-flights-playwright-2026-11-19`. Não fazer merge direto em `main` enquanto a branch base não estiver integrada.
-- Arquivos: `server/monitor/{digest,whatsapp}.js`, `scripts/run-flight-monitor.js`, exemplos em `config/`, `deploy/systemd/`, documentação `docs/flight-monitor-ubuntu.md` e testes Node.
-- Fluxo: configuração JSON (rota, até 31 datas, preço máximo opcional) → execução sequencial de `handleOneWay` por data → Top 5 ordenado e deduplicado → WhatsApp Cloud API, modo template por padrão. `--sample` é demonstração sem navegador; `--dry-run` executa buscas sem notificação.
-- Os arquivos locais `config/flight-monitor.json` e `config/flight-monitor.env` são ignorados. Sem secrets no Git. O timer user-systemd dispara hora a hora, sem duplicar a mesma instância.
-- Pendente: validar testes na CI, testar no Ubuntu e aprovar/configurar template e credenciais Meta. **Nenhuma mensagem real enviada nem timer instalado.** Interface de controle remoto ainda não implementada.
+- Branch `feat/ubuntu-hourly-flight-monitor-2026-11-19`, criada a partir de `2d24665`; merge limpo da `fix/ci-flights-playwright-2026-11-19` em `e52aabe`. PR #2 continua aberto e direcionado à branch `fix/...`; manter o status draft e não integrar à `main`.
+- Único fluxo de passagens ativo localmente: `PASSAGENS / SOMENTE IDA`. O formulário antigo ida/volta e seu handler local não são montados; os arquivos do modo legado ficam preservados.
+- A UI expõe ativar, executar agora, parar e última execução. O middleware local só aceita loopback e exige origem local para mutações; configurações e status ficam em `config/`, ignorados pelo Git. Não guardar credenciais no repositório.
+- Worker: configura rota e intervalo (1–31 dias), busca as datas futuras em lotes de até duas datas, reutiliza o navegador e limita cada data a 3 vendedores concorrentes (máximo total: 6 páginas). Uma falha não interrompe as outras; digest valida, deduplica e ordena o Top 5. Sem token WhatsApp, imprime a mensagem e não envia; `--dry-run` não envia mesmo com credenciais; `--sample` usa preços fictícios.
+- Timer user-systemd `OnCalendar=hourly` com `Persistent=true`; instalar via `bash scripts/install-flight-monitor.sh`. Habilitar `loginctl enable-linger "$USER"` para manter ativo após logout/reinício (requer autorização do sistema). A UI e APIs não devem ser expostas publicamente.
+- Verificações locais: 25 arquivos/85 testes Vitest, lint, typecheck, build e 7 testes Node do monitor passaram. E2E completo: 133 passaram, 3 smoke públicos foram pulados por falta de URL pública e 2 cenários mobile falharam; após corrigir a grade responsiva e reconhecer abortos intencionais, ambos passaram em execução focal. Teste E2E de busca de ida passou nos projetos desktop, tablet e mobile. Build mantém aviso de bundle JS acima de 500 kB.
+- Ubuntu 24.04.5 acessível via Tailscale como `ginfolab@100.107.190.8`, Node 24.22.3 instalado; `~/TripScope` ainda não foi criado. Não há credenciais Meta no projeto; mensagem real não enviada e timer ainda não instalado/ativado.
+- Próximos passos: commit e push para atualizar PR #2; clonar a branch no Ubuntu, instalar dependências/Chromium, testar `--sample` e uma busca real `--dry-run`, instalar e validar unidades systemd, configurar e ativar somente o monitor de ida com a rota/datas escolhidas. Habilitar linger pode exigir privilégio administrativo. Não ativar deploy Vercel nesta etapa.
 
 
 ## Atualização de pesquisa de passagens — 2026-11-19

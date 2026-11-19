@@ -1,6 +1,6 @@
 import chromium from '@sparticuz/chromium'
 import { chromium as playwright } from 'playwright-core'
-import type { Page } from 'playwright-core'
+import type { Browser, Page } from 'playwright-core'
 import { oneWayRequestSchema, oneWayResponseSchema, type OneWayOffer } from '../../src/types/oneWayFlights.ts'
 import { oneWayDates } from './oneWayRange.ts'
 import { collectOneWayMaxmilhas } from './oneWayMaxmilhas.ts'
@@ -19,6 +19,7 @@ const json = (data: unknown, status = 200): Response => new Response(JSON.string
 })
 
 const PROVIDER_TIMEOUT_MS = 48_000
+const MAX_CONCURRENT_PROVIDERS = 3
 type CollectedOffer = Omit<OneWayOffer, 'source'>
 type ProviderName = OneWayOffer['source']
 type OneWayProvider = {
@@ -39,7 +40,12 @@ async function withProviderTimeout<T>(task: Promise<T>, ms: number): Promise<T> 
   } finally { if (timer) clearTimeout(timer) }
 }
 
-export async function handleOneWay(request: Request): Promise<Response> {
+export async function createFlightBrowser(): Promise<Browser> {
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (process.platform === 'win32' ? undefined : await chromium.executablePath())
+  return playwright.launch({ args: process.platform === 'win32' ? [] : chromium.args, executablePath, headless: true })
+}
+
+export async function handleOneWay(request: Request, sharedBrowser?: Browser): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405)
   let body: unknown
   try {
@@ -54,8 +60,7 @@ export async function handleOneWay(request: Request): Promise<Response> {
   catch { return json({ error: 'Data inválida ou no passado.' }, 400) }
   let browser: Awaited<ReturnType<typeof playwright.launch>> | undefined
   try {
-    const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (process.platform === 'win32' ? undefined : await chromium.executablePath())
-    browser = await playwright.launch({ args: process.platform === 'win32' ? [] : chromium.args, executablePath, headless: true })
+    browser = sharedBrowser ?? await createFlightBrowser()
     const providers: OneWayProvider[] = [
       { name: 'Google Flights' as const, collect: collectOneWayGoogleFlights },
       { name: 'Zupper' as const, collect: collectOneWayZupper },
@@ -87,7 +92,11 @@ export async function handleOneWay(request: Request): Promise<Response> {
     const googleFlights = providers.find(provider => provider.name === 'Google Flights')
     const remainingProviders = providers.filter(provider => provider.name !== 'Google Flights')
     const googleResult = googleFlights ? [await runProvider(googleFlights)] : []
-    const attempts = [...googleResult, ...await Promise.all(remainingProviders.map(runProvider))]
+    const sellerResults = []
+    for (let index = 0; index < remainingProviders.length; index += MAX_CONCURRENT_PROVIDERS) {
+      sellerResults.push(...await Promise.all(remainingProviders.slice(index, index + MAX_CONCURRENT_PROVIDERS).map(runProvider)))
+    }
+    const attempts = [...googleResult, ...sellerResults]
     await context.close().catch(() => undefined)
     const offers = attempts.flatMap(attempt => attempt.offers)
     return json(oneWayResponseSchema.parse({ date: query.date, status: offers.length ? 'success' : attempts.some(a => a.status === 'error') ? 'error' : 'empty',
@@ -95,5 +104,5 @@ export async function handleOneWay(request: Request): Promise<Response> {
   } catch (error) {
     console.error('flight_browser_unavailable', error instanceof Error ? error.message : 'erro desconhecido')
     return json({ date: query.date, status: 'error', message: 'O serviço de pesquisa não conseguiu iniciar o navegador. Tente novamente mais tarde.', offers: [], sources: [] })
-  } finally { await browser?.close().catch(() => undefined) }
+  } finally { if (!sharedBrowser) await browser?.close().catch(() => undefined) }
 }

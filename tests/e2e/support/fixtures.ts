@@ -79,7 +79,7 @@ export function countryPayload(countryCode: string) {
 
 export function currencyPayload(target: string) {
   const rates: Record<string, number> = { JPY: 29.42, EUR: 0.18, GBP: 0.21, USD: 0.19 }
-  return { amount: 1, base: 'BRL', date: '2026-09-18', rates: { [target]: rates[target] ?? 1 } }
+  return { amount: 1, base: 'BRL', date: '2026-09-18', rates: target in rates ? { [target]: rates[target] } : {} }
 }
 
 export function geminiPlanPayload(city = 'Tokyo') {

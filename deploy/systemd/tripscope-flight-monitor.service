@@ -8,6 +8,6 @@ Type=oneshot
 WorkingDirectory=%h/TripScope
 EnvironmentFile=%h/TripScope/config/flight-monitor.env
 ExecStart=/usr/bin/node scripts/run-flight-monitor.js
-TimeoutStartSec=55min
+TimeoutStartSec=2h
 
 # O systemd não inicia a mesma unidade oneshot uma segunda vez enquanto estiver ativa.

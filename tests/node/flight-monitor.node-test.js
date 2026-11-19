@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   validateMonitorConfig, datesForRun, todayInSaoPaulo, topFiveOffers, makeReport,
   formatWhatsappText, templateBodyParameters,
@@ -87,4 +88,14 @@ test('modo texto é explícito e não o padrão do monitor horário', () => {
   const { init } = buildWhatsAppRequest(report, { ...env, WHATSAPP_MODE: 'text' });
   assert.equal(JSON.parse(init.body).type, 'text');
   assert.match(JSON.parse(init.body).text.body, /Nenhuma oferta/);
+  assert.match(templateBodyParameters(report)[2], /Nenhuma oferta validada/);
+});
+
+test('timer mantém agendamento horário persistente', async () => {
+  const timer = await readFile(new URL('../../deploy/systemd/tripscope-flight-monitor.timer', import.meta.url), 'utf8');
+  const service = await readFile(new URL('../../deploy/systemd/tripscope-flight-monitor.service', import.meta.url), 'utf8');
+  assert.match(timer, /^OnCalendar=hourly$/m);
+  assert.match(timer, /^Persistent=true$/m);
+  assert.match(timer, /^Unit=tripscope-flight-monitor\.service$/m);
+  assert.match(service, /^TimeoutStartSec=2h$/m);
 });

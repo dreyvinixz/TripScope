@@ -128,7 +128,7 @@ export function templateBodyParameters(report) {
     const offer = top[index];
     return offer
       ? `${day(offer.date)} | ${brl(offer.priceCents)} | ${offer.airline} | ${offer.source}${offer.seller ? ' / ' + offer.seller : ''} | ${offer.bookingUrl}`
-      : '—';
+      : index === 0 && top.length === 0 ? 'Nenhuma oferta validada nesta consulta.' : '—';
   });
   return [
     `${config.origin} → ${config.destination}`,

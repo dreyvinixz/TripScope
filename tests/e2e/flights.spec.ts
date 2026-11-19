@@ -1,34 +1,35 @@
 import { expect, test } from '@playwright/test'
 
-test('pesquisa passagens e mostra ofertas com estado das fontes', async ({ page }) => {
-  test.setTimeout(60_000)
-  await page.route('**/api/flights', route => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({
-      request: { origin: 'GRU', destination: 'REC', departure: '2027-02-17', inbound: '2027-02-23', flexibilityDays: 1 },
-      startedAt: '2026-11-19T12:00:00.000Z', finishedAt: '2026-11-19T12:00:02.000Z', coverage: 'partial',
-      note: 'Resultados observados nas páginas consultadas. A cobertura é parcial.',
-      sources: [
-        { id: 'ourtrip', name: 'OurTrip', status: 'success', checkedDates: 2, requestedDates: 9, message: 'Inventário parcial.' },
-        { id: 'decolar', name: 'Decolar', status: 'blocked', checkedDates: 0, requestedDates: 9, message: 'Acesso bloqueado.' },
-      ],
-      offers: [{ id: 'ourtrip:1', source: 'ourtrip', sourceName: 'OurTrip', seller: 'OurTrip', origin: 'GRU', destination: 'REC',
-        departure: '2027-02-17', inbound: '2027-02-23', airline: 'Azul', priceCents: 127990, currency: 'BRL', paymentMethod: 'Pix',
-        taxesIncluded: true, bookingUrl: 'https://ourtrip.com.br/busca?type=flights', purchaseSummaryVerified: true,
-        observedAt: '2026-11-19T12:00:01.000Z', coverage: 'partial' }],
-    }),
-  }))
-  await page.goto('/')
-  await page.getByLabel('Origem · IATA').fill('GRU')
-  await page.getByLabel('Destino · IATA').fill('REC')
-  await page.getByLabel('Ida', { exact: true }).fill('2027-02-17')
-  await page.getByLabel('Volta', { exact: true }).fill('2027-02-23')
-  await page.getByLabel('Flexibilidade').selectOption('1')
-  await page.getByRole('button', { name: 'Buscar passagens' }).click()
+test('busca somente ida em cada data informada e mostra fonte e link da oferta', async ({ page }) => {
+  const requested: string[] = []
+  await page.route('**/api/flights-one-way', async route => {
+    const input = route.request().postDataJSON() as { origin: string; destination: string; date: string }
+    requested.push(input.date)
+    await route.fulfill({ json: {
+      date: input.date,
+      status: 'success',
+      message: 'Cobertura parcial das fontes consultadas.',
+      sources: [{ name: 'Decolar', status: 'success' }, { name: 'GOL', status: 'empty' }],
+      offers: [{ ...input, source: 'Decolar', seller: 'Decolar', airline: 'LATAM', priceCents: 127990,
+        bookingUrl: `https://www.decolar.com/shop/flights/results/oneway/${input.origin}/${input.destination}/${input.date}/1/0/0` }],
+    } })
+  })
 
-  await expect(page.getByText('RESULTADOS OBSERVADOS', { exact: true })).toBeVisible()
-  await expect(page.locator('.flight-offer')).toContainText('R$')
-  await expect(page.locator('.flight-sources li').filter({ hasText: 'Decolar' })).toContainText('acesso bloqueado')
-  await expect(page.getByRole('link', { name: 'Ver oferta no site' })).toHaveAttribute('href', /ourtrip\.com\.br/)
+  await page.goto('/')
+  const search = page.locator('.flight-search-section').filter({ hasText: 'PASSAGENS / SOMENTE IDA' })
+  await expect(search.getByLabel('Volta')).toHaveCount(0)
+  await search.getByLabel('Origem · IATA').fill('GRU')
+  await search.getByLabel('Destino · IATA').fill('REC')
+  await search.getByLabel('Embarque a partir de').fill('2027-02-17')
+  await search.getByLabel('Até', { exact: true }).fill('2027-02-18')
+  await search.getByRole('button', { name: 'Buscar passagens de ida' }).click()
+
+  await expect(search.getByText(/2 de 2 dias processados/)).toBeVisible()
+  expect(requested.sort()).toEqual(['2027-02-17', '2027-02-18'])
+  const offer = search.locator('.flight-offer').first()
+  await expect(offer).toContainText('Decolar')
+  await expect(offer).toContainText('LATAM')
+  await expect(offer.getByRole('link')).toHaveAttribute('href', /decolar\.com/)
+  await search.getByText('Estado de cada data').click()
+  await expect(search.getByText('GOL: sem oferta validada').first()).toBeVisible()
 })
