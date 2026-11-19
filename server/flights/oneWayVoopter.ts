@@ -93,6 +93,8 @@ export async function collectOneWayVoopter(page: Page, query: OneWayQuery) {
       url.searchParams.get('departure-date') === date
   }, { origin: query.origin, destination: query.destination, date: query.date }, { timeout: 10000 })
   await page.locator('div[class*="sc-GJnUB"]').first().waitFor({ timeout: 25000 })
+  // Providers arrive asynchronously; give the comparison time to include later sellers.
+  await page.getByText('Buscando os melhores preços', { exact: true }).waitFor({ state: 'hidden', timeout: 12000 }).catch(() => undefined)
 
   const results = page.locator('div[class*="sc-GJnUB"]')
   const card = results.first()

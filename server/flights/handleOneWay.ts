@@ -11,6 +11,7 @@ import { collectOneWayZupper } from './oneWayZupper.ts'
 import { collectOneWayVoopter } from './oneWayVoopter.ts'
 import { collectOneWayVolar } from './oneWayVolar.ts'
 import { collectOneWayGol } from './oneWayGol.ts'
+import { collectOneWayDecolar } from './oneWayDecolar.ts'
 import type { OneWayQuery } from './oneWayMaxmilhas.ts'
 
 const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), {
@@ -64,6 +65,7 @@ export async function handleOneWay(request: Request): Promise<Response> {
       { name: '123milhas' as const, collect: collectOneWay123 },
       { name: 'OurTrip' as const, collect: collectOneWayOurtrip },
       { name: 'GOL' as const, collect: collectOneWayGol },
+      { name: 'Decolar' as const, collect: (page, query) => collectOneWayDecolar(page, query, process.env.DECOLAR_BROWSER_CDP_URL) },
     ]
     // Use a single shared context — avoids creating separate browser contexts per
     // provider, reducing Chromium process overhead while keeping page isolation.

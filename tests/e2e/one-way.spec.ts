@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test'
 
+test('exibe a oferta da Decolar e o link da pesquisa exata', async ({ page }) => {
+  await page.route('**/api/flights-one-way', async route => {
+    const query = route.request().postDataJSON() as { date: string; origin: string; destination: string }
+    await route.fulfill({ json: { date: query.date, status: 'success', message: 'Cobertura parcial',
+      sources: [{ name: 'Decolar', status: 'success' }], offers: [{ ...query, source: 'Decolar', seller: 'Decolar', airline: 'LATAM', priceCents: 131700,
+        bookingUrl: `https://www.decolar.com/shop/flights/results/oneway/${query.origin}/${query.destination}/${query.date}/1/0/0` }] } })
+  })
+  await page.goto('/')
+  await page.getByLabel('Origem · IATA').first().fill('POA')
+  await page.getByLabel('Destino · IATA').first().fill('MAB')
+  await page.getByLabel('Embarque a partir de').fill('2026-12-03')
+  await page.getByLabel('Até', { exact: true }).fill('2026-12-03')
+  await page.getByRole('button', { name: 'Buscar passagens de ida' }).click()
+  const offer = page.locator('.flight-offer').filter({ hasText: 'Decolar' })
+  await expect(offer).toContainText('1.317,00')
+  await expect(offer.getByRole('link')).toHaveAttribute('href', 'https://www.decolar.com/shop/flights/results/oneway/POA/MAB/2026-12-03/1/0/0')
+  await expect(page.getByText(/preço da Decolar pode incluir cupom/i)).toBeVisible()
+})
+
 test('compara cada dia do intervalo de ida e mostra a fonte de cada oferta', async ({ page }) => {
   test.setTimeout(60000)
   const requested: string[] = []
