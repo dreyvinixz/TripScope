@@ -10,7 +10,6 @@ import { collectOneWayGoogleFlights } from './oneWayGoogle.ts'
 import { collectOneWayZupper } from './oneWayZupper.ts'
 import { collectOneWayVoopter } from './oneWayVoopter.ts'
 import { collectOneWayVolar } from './oneWayVolar.ts'
-import { collectOneWayGol } from './oneWayGol.ts'
 import { collectOneWayDecolar } from './oneWayDecolar.ts'
 import type { OneWayQuery } from './oneWayMaxmilhas.ts'
 
@@ -66,7 +65,6 @@ export async function handleOneWay(request: Request): Promise<Response> {
       { name: 'MaxMilhas' as const, collect: collectOneWayMaxmilhas },
       { name: '123milhas' as const, collect: collectOneWay123 },
       { name: 'OurTrip' as const, collect: collectOneWayOurtrip },
-      { name: 'GOL' as const, collect: collectOneWayGol },
       { name: 'Decolar' as const, collect: (page, query) => collectOneWayDecolar(page, query, process.env.DECOLAR_BROWSER_CDP_URL) },
     ]
     // Use a single shared context — avoids creating separate browser contexts per
