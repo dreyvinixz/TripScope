@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_dir="$(cd "$(dirname "$0")/.." && pwd -P)"
-node_path="$(command -v node)"
-if [[ "$(node -p 'Number(process.versions.node.split(".")[0])')" -lt 24 ]]; then
+node_path="$(command -v node || true)"
+if [[ -z "$node_path" && -x "$HOME/.local/bin/node" ]]; then node_path="$HOME/.local/bin/node"; fi
+if [[ -z "$node_path" || ! -x "$node_path" ]]; then
+  echo 'Node.js não encontrado no PATH ou em ~/.local/bin/node.' >&2
+  exit 1
+fi
+if [[ "$("$node_path" -p 'Number(process.versions.node.split(".")[0])')" -lt 24 ]]; then
   echo 'Node.js 24 ou superior é necessário.' >&2
   exit 1
 fi

@@ -15,7 +15,6 @@ git clone https://github.com/dreyvinixz/TripScope.git ~/TripScope
 cd ~/TripScope
 git switch feat/ubuntu-hourly-flight-monitor-2026-11-19
 npm ci
-npx playwright install chromium
 cp config/flight-monitor.example.json config/flight-monitor.json
 cp config/flight-monitor.env.example config/flight-monitor.env
 chmod 600 config/flight-monitor.env
@@ -23,7 +22,13 @@ chmod 600 config/flight-monitor.env
 
 Altere `config/flight-monitor.json` com códigos IATA e datas inclusivas, no máximo 31 dias por configuração. `maxPriceBRL` pode ser `null` (sem limite). A cada execução, datas passadas são ignoradas. Quando o intervalo expira, o monitor sai sem enviar mensagem.
 
-O projeto instala `playwright-core` e o Chromium empacotado de `@sparticuz/chromium`; o comando acima instala também o Chromium gerenciado pelo Playwright, caso prefira configurá-lo por `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Se o sistema reportar bibliotecas Linux ausentes, instale os pacotes de sistema indicados pelo Playwright com uma conta administradora.
+O projeto instala `playwright-core` e o Chromium empacotado em `@sparticuz/chromium`; esse é o navegador padrão do monitor e dispensa download separado. Opcionalmente, para usar o Chromium gerenciado pelo Playwright, instale-o e aponte `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` para o binário:
+
+```bash
+npx playwright install chromium
+```
+
+Se o sistema reportar bibliotecas Linux ausentes ao usar o navegador gerenciado pelo Playwright, instale os pacotes de sistema indicados pelo Playwright com uma conta administradora.
 
 No Linux, o handler aceita `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` (caminho completo do executável instalado) e, sem essa variável, tenta `@sparticuz/chromium`. Se a busca reportar navegador indisponível, identifique o binário com `ls ~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome` ou `ls ~/.cache/ms-playwright/chromium-*/chrome-linux/chrome` e adicione o caminho correto ao `config/flight-monitor.env`:
 
