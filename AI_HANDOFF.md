@@ -1,5 +1,14 @@
 # AI_HANDOFF — TripScope / TravelAI
 
+## Monitor Ubuntu / WhatsApp — 2026-11-19 (primeira etapa)
+
+- Implementação em `feat/ubuntu-hourly-flight-monitor-2026-11-19`, derivada de `fix/ci-flights-playwright-2026-11-19`. Não fazer merge direto em `main` enquanto a branch base não estiver integrada.
+- Arquivos: `server/monitor/{digest,whatsapp}.js`, `scripts/run-flight-monitor.js`, exemplos em `config/`, `deploy/systemd/`, documentação `docs/flight-monitor-ubuntu.md` e testes Node.
+- Fluxo: configuração JSON (rota, até 31 datas, preço máximo opcional) → execução sequencial de `handleOneWay` por data → Top 5 ordenado e deduplicado → WhatsApp Cloud API, modo template por padrão. `--sample` é demonstração sem navegador; `--dry-run` executa buscas sem notificação.
+- Os arquivos locais `config/flight-monitor.json` e `config/flight-monitor.env` são ignorados. Sem secrets no Git. O timer user-systemd dispara hora a hora, sem duplicar a mesma instância.
+- Pendente: validar testes na CI, testar no Ubuntu e aprovar/configurar template e credenciais Meta. **Nenhuma mensagem real enviada nem timer instalado.** Interface de controle remoto ainda não implementada.
+
+
 ## Atualização de pesquisa de passagens — 2026-11-19
 
 - Filtro de preço adicionado aos resultados da busca somente ida. O mínimo e o máximo são independentes; aceitam formato decimal brasileiro, validam limites invertidos e filtram as ofertas já carregadas sem repetir as pesquisas dos sites. Há ação para limpar o filtro.

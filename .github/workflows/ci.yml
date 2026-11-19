@@ -23,6 +23,8 @@ jobs:
         run: npm run lint
       - name: Typecheck
         run: npm run typecheck
+      - name: Flight monitor tests (Node)
+        run: node --test tests/node/flight-monitor.node-test.js
       - name: Unit tests
         run: npm test
       - name: Unit coverage
