@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  validateMonitorConfig, datesForRun, todayInSaoPaulo, topFiveOffers, makeReport,
+  validateMonitorConfig, datesForRun, todayInSaoPaulo, topTenOffers, makeReport,
   formatFlightReport,
 } from '../../server/monitor/digest.js';
 import { buildDiscordRequest, sendDiscordReport } from '../../server/monitor/discord.js';
@@ -29,7 +29,7 @@ test('consulta somente datas futuras do intervalo e respeita fuso Brasília', ()
   assert.equal(todayInSaoPaulo(new Date('2026-11-20T01:30:00Z')), '2026-11-19');
 });
 
-test('ordena top 5, remove duplicatas e rejeita rotas, links e preços inválidos', () => {
+test('ordena top 10, remove duplicatas e rejeita rotas, links e preços inválidos', () => {
   const input = [
     { date: '2026-12-01', offers: [offer('2026-12-01', 110000), offer('2026-12-01', 110000),
       offer('2026-12-01', 70000, 'Google Flights', { bookingUrl: 'javascript:alert(1)' })] },
@@ -38,9 +38,11 @@ test('ordena top 5, remove duplicatas e rejeita rotas, links e preços inválido
     { date: '2026-12-03', offers: [offer('2026-12-03', 100000), offer('2026-12-03', 120000),
       offer('2026-12-03', 101000, 'Zupper')] },
   ];
-  assert.deepEqual(topFiveOffers(input, config).map(o => o.priceCents), [92000, 98000, 100000, 101000, 110000]);
+  input[2].offers.push(...Array.from({ length: 8 }, (_, index) => offer('2026-12-03', 102000 + index * 1000, `Fonte ${index}`)));
+  assert.deepEqual(topTenOffers(input, config).map(o => o.priceCents), [92000, 98000, 100000, 101000,
+    102000, 103000, 104000, 105000, 106000, 107000]);
   const filtered = validateMonitorConfig({ ...raw, maxPriceBRL: 1000 });
-  assert.deepEqual(topFiveOffers(input, filtered).map(o => o.priceCents), [92000, 98000, 100000]);
+  assert.deepEqual(topTenOffers(input, filtered).map(o => o.priceCents), [92000, 98000, 100000]);
 });
 
 test('relatório local exibe links e sinaliza cobertura parcial', () => {
@@ -49,6 +51,7 @@ test('relatório local exibe links e sinaliza cobertura parcial', () => {
     { date: dates[1], status: 'error', offers: [] }];
   const report = makeReport(config, dates, results, new Date('2026-11-19T16:00:00Z'));
   const message = formatFlightReport(report);
+  assert.match(message, /Top 10 menores preços observados/);
   assert.match(message, /R\$\s*899,90/);
   assert.match(message, /https:\/\/ourtrip.com.br/);
   assert.match(message, /2\/3/);
@@ -57,15 +60,16 @@ test('relatório local exibe links e sinaliza cobertura parcial', () => {
 
 const env = { DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/123456789012345678/test-webhook-secret' };
 
-test('monta embed de Discord com Top 5, links clicáveis e menções desativadas', async () => {
+test('monta embed de Discord com Top 10, links clicáveis e menções desativadas', async () => {
   const dates = datesForRun(config, '2026-12-01');
   const report = makeReport(config, dates, [{ date: dates[0], status: 'success', offers: [
-    offer(dates[0], 89990), offer(dates[0], 90990, 'Decolar'),
+    ...Array.from({ length: 12 }, (_, index) => offer(dates[0], 89990 + index * 1000, `Fonte ${index}`)),
   ] }], new Date('2026-11-19T16:00:00Z'));
   const { url, init } = buildDiscordRequest(report, env);
   assert.equal(url, `${env.DISCORD_WEBHOOK_URL}?wait=true`);
   const payload = JSON.parse(init.body);
-  assert.equal(payload.embeds[0].fields.length, 2);
+  assert.match(payload.embeds[0].title, /Top 10/);
+  assert.equal(payload.embeds[0].fields.length, 10);
   assert.match(payload.embeds[0].fields[0].value, /\[Ver passagem \/ vendedor\]\(https:\/\/ourtrip.com.br/);
   assert.deepEqual(payload.allowed_mentions, { parse: [] });
   let called = false;

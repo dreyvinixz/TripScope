@@ -69,7 +69,7 @@ function safeOffer(offer, config) {
   } catch { return false; }
 }
 
-export function topFiveOffers(results, config) {
+export function topTenOffers(results, config) {
   const seen = new Set();
   const offers = [];
   for (const result of results) {
@@ -84,7 +84,7 @@ export function topFiveOffers(results, config) {
   }
   offers.sort((a, b) => a.priceCents - b.priceCents || a.date.localeCompare(b.date) ||
     a.source.localeCompare(b.source) || a.bookingUrl.localeCompare(b.bookingUrl));
-  return offers.slice(0, 5);
+  return offers.slice(0, 10);
 }
 
 const brl = cents => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
@@ -96,7 +96,7 @@ const when = now => new Intl.DateTimeFormat('pt-BR', {
 
 export function makeReport(config, dates, results, now = new Date()) {
   return {
-    config, dates, results, top: topFiveOffers(results, config), generatedAt: now,
+    config, dates, results, top: topTenOffers(results, config), generatedAt: now,
     failedDates: results.filter(result => result.status === 'error').length,
   };
 }
@@ -104,7 +104,7 @@ export function makeReport(config, dates, results, now = new Date()) {
 export function formatFlightReport(report) {
   const { config, top, dates, results, failedDates } = report;
   const lines = [
-    'TripScope | Top 5 menores preços observados',
+    'TripScope | Top 10 menores preços observados',
     `${config.origin} → ${config.destination} | somente ida`,
     `Período: ${day(config.startDate)} a ${day(config.endDate)}`,
     `Consulta: ${when(report.generatedAt)} (Brasília)`,

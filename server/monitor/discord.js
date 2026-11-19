@@ -16,7 +16,7 @@ export function buildDiscordRequest(report, env = process.env) {
   const webhook = validateWebhook(env.DISCORD_WEBHOOK_URL ?? '');
   const { config, dates, results, top, failedDates } = report;
   const embeds = [{
-    title: 'TripScope | Passagens somente ida',
+    title: 'TripScope | Top 10 passagens somente ida',
     description: [
       `**${config.origin} → ${config.destination}**`,
       `Período: ${day(config.startDate)} a ${day(config.endDate)}`,
