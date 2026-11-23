@@ -22,15 +22,15 @@ export function buildDiscordRequest(report, env = process.env) {
       `Período: ${day(config.startDate)} a ${day(config.endDate)}`,
       `Consulta: ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).format(report.generatedAt)} (Brasília)`,
       `Datas processadas: ${results.length}/${dates.length}${failedDates ? ` | falhas: ${failedDates}` : ''}`,
-      'Cobertura parcial; preços e condições podem mudar. Confirme no vendedor.',
+      'Cobertura parcial; preços e condições podem mudar. Ofertas Voopter são valores observados no comparador.',
     ].join('\n'),
     color: 0x248f78,
     fields: top.length ? top.map((offer, index) => ({
       name: `${index + 1}. ${day(offer.date)} — ${brl(offer.priceCents)}`,
-      value: `${offer.airline} · ${offer.source}${offer.seller ? ` / ${offer.seller}` : ''}\n[Ver passagem / vendedor](${offer.bookingUrl})`,
+      value: `${offer.airline} · ${offer.source}${offer.seller ? ` / ${offer.seller}` : ''}\n${offer.source === 'Voopter' ? 'Preço observado no comparador. ' : ''}[${offer.source === 'Voopter' ? 'Refazer busca no Voopter' : 'Abrir busca'}](${offer.bookingUrl})`,
       inline: false,
     })) : [{ name: 'Nenhuma oferta validada', value: 'Não foi possível validar ofertas nesta consulta.', inline: false }],
-    footer: { text: 'Os links podem abrir a busca, não uma tarifa específica.' },
+    footer: { text: 'Link de busca não garante a tarifa listada. Confirme o preço antes de comprar.' },
   }];
   const textSize = embeds.reduce((sum, embed) => sum + embed.title.length + embed.description.length +
     embed.fields.reduce((fieldSum, field) => fieldSum + field.name.length + field.value.length, 0) + embed.footer.text.length, 0);

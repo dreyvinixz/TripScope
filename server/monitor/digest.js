@@ -115,8 +115,8 @@ export function formatFlightReport(report) {
   for (const [index, offer] of top.entries()) {
     lines.push(`${index + 1}) ${day(offer.date)} | ${brl(offer.priceCents)} | ${offer.airline}`);
     lines.push(`Fonte: ${offer.source}${offer.seller ? ' / ' + offer.seller : ''}`);
-    lines.push(`Link da pesquisa/oferta: ${offer.bookingUrl}`, '');
+    lines.push(`${offer.source === 'Voopter' ? 'Preço observado no comparador; refazer busca' : 'Link da busca'}: ${offer.bookingUrl}`, '');
   }
-  lines.push('Cobertura parcial. Preços e condições podem mudar; confirme no vendedor. Alguns links abrem a busca, não a tarifa específica.');
+  lines.push('Cobertura parcial. Preços podem mudar. Para ofertas Voopter, o valor foi observado no comparador e o link refaz a busca; ele pode não exibir a mesma tarifa.');
   return lines.join('\n');
 }
