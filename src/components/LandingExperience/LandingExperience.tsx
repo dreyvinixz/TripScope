@@ -90,7 +90,7 @@ export function LandingExperience({ destination, initialValue, onSearch, onSelec
 
       const scrollSections = root.parentElement?.querySelectorAll<HTMLElement>('.world-explorer, .travel-motion, .travel-gallery')
       scrollSections?.forEach(section => {
-        gsap.fromTo(section, { y: 44, opacity: 0.72 }, {
+        gsap.fromTo(section, { y: 44, opacity: 1 }, {
           y: 0,
           opacity: 1,
           ease: 'none',

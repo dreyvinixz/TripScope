@@ -26,6 +26,10 @@ export function parseOneWayZupperGroup(text: string, airlineCode: string, query:
 
 export async function collectOneWayZupper(page: Page, query: OneWayQuery) {
   await page.goto(oneWayZupperUrl(query), { waitUntil: 'domcontentloaded', timeout: 25000 })
+  await page.waitForFunction(() => location.pathname === '/' || /\d+ voos encontrados/i.test(document.body.innerText), null, { timeout: 5000 }).catch(() => undefined)
+  if (new URL(page.url()).pathname === '/') {
+    throw new Error('Zupper redirecionou a busca para a página inicial; a API de sessão exige usuário e senha.')
+  }
   await page.getByText(/\d+ voos encontrados/).waitFor({ timeout: 25000 })
   const body = await page.locator('body').innerText()
   const expectedDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', timeZone: 'UTC' })

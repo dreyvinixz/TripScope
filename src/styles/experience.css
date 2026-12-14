@@ -261,7 +261,8 @@ body { background: var(--bg); color: var(--ink); }
   .gallery-card, .gallery-card:nth-child(2), .gallery-card:nth-child(4) { min-height: 245px; margin-top: 0; }
   .flight-search-section { margin: 38px 0 48px; padding: 20px; }
   .flight-search-form { padding: 16px; }
-  .flight-search-fields { grid-template-columns: 1fr 1fr; gap: 12px 9px; }
+  .flight-search-fields { grid-template-columns: 1fr; gap: 12px; }
+  .flight-search-fields input, .flight-search-fields select { min-width: 0; box-sizing: border-box; }
   .flight-search-form > .button { width: 100%; }
   .flight-results-heading { align-items: flex-start; flex-direction: column; }
 }

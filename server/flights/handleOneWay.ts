@@ -7,11 +7,8 @@ import { collectOneWayMaxmilhas } from './oneWayMaxmilhas.ts'
 import { collectOneWay123 } from './oneWay123.ts'
 import { collectOneWayOurtrip } from './oneWayOurtrip.ts'
 import { collectOneWayGoogleFlights } from './oneWayGoogle.ts'
-import { collectOneWayZupper } from './oneWayZupper.ts'
 import { collectOneWayVoopter } from './oneWayVoopter.ts'
 import { collectOneWayVolar } from './oneWayVolar.ts'
-import { collectOneWayGol } from './oneWayGol.ts'
-import { collectOneWayDecolar } from './oneWayDecolar.ts'
 import type { OneWayQuery } from './oneWayMaxmilhas.ts'
 
 const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), {
@@ -19,6 +16,8 @@ const json = (data: unknown, status = 200): Response => new Response(JSON.string
 })
 
 const PROVIDER_TIMEOUT_MS = 48_000
+const MAX_CONCURRENT_PROVIDERS = 2
+const summarizedError = (error: unknown) => (error instanceof Error ? error.message : 'erro desconhecido').split('\n', 1)[0].slice(0, 240)
 type CollectedOffer = Omit<OneWayOffer, 'source'>
 type ProviderName = OneWayOffer['source']
 type OneWayProvider = {
@@ -58,14 +57,11 @@ export async function handleOneWay(request: Request): Promise<Response> {
     browser = await playwright.launch({ args: process.platform === 'win32' ? [] : chromium.args, executablePath, headless: true })
     const providers: OneWayProvider[] = [
       { name: 'Google Flights' as const, collect: collectOneWayGoogleFlights },
-      { name: 'Zupper' as const, collect: collectOneWayZupper },
       { name: 'Voopter' as const, collect: collectOneWayVoopter },
       { name: 'Volar' as const, collect: collectOneWayVolar },
       { name: 'MaxMilhas' as const, collect: collectOneWayMaxmilhas },
       { name: '123milhas' as const, collect: collectOneWay123 },
       { name: 'OurTrip' as const, collect: collectOneWayOurtrip },
-      { name: 'GOL' as const, collect: collectOneWayGol },
-      { name: 'Decolar' as const, collect: (page, query) => collectOneWayDecolar(page, query, process.env.DECOLAR_BROWSER_CDP_URL) },
     ]
     // Use a single shared context — avoids creating separate browser contexts per
     // provider, reducing Chromium process overhead while keeping page isolation.
@@ -78,7 +74,7 @@ export async function handleOneWay(request: Request): Promise<Response> {
         const offers = found.map(offer => ({ ...offer, source: provider.name }))
         return { name: provider.name, status: offers.length ? 'success' as const : 'empty' as const, offers }
       } catch (error) {
-        console.error('flight_provider_error', provider.name, error instanceof Error ? error.message : 'erro desconhecido')
+        console.error('flight_provider_error', provider.name, summarizedError(error))
         return { name: provider.name, status: 'error' as const, offers: [] }
       }
       finally { await page.close().catch(() => undefined) }
@@ -87,13 +83,17 @@ export async function handleOneWay(request: Request): Promise<Response> {
     const googleFlights = providers.find(provider => provider.name === 'Google Flights')
     const remainingProviders = providers.filter(provider => provider.name !== 'Google Flights')
     const googleResult = googleFlights ? [await runProvider(googleFlights)] : []
-    const attempts = [...googleResult, ...await Promise.all(remainingProviders.map(runProvider))]
+    const sellerResults = []
+    for (let index = 0; index < remainingProviders.length; index += MAX_CONCURRENT_PROVIDERS) {
+      sellerResults.push(...await Promise.all(remainingProviders.slice(index, index + MAX_CONCURRENT_PROVIDERS).map(runProvider)))
+    }
+    const attempts = [...googleResult, ...sellerResults]
     await context.close().catch(() => undefined)
     const offers = attempts.flatMap(attempt => attempt.offers)
     return json(oneWayResponseSchema.parse({ date: query.date, status: offers.length ? 'success' : attempts.some(a => a.status === 'error') ? 'error' : 'empty',
       message: offers.length ? 'Ofertas encontradas; a cobertura é parcial.' : 'Nenhuma oferta pôde ser validada.', offers, sources: attempts }))
   } catch (error) {
-    console.error('flight_browser_unavailable', error instanceof Error ? error.message : 'erro desconhecido')
+    console.error('flight_browser_unavailable', summarizedError(error))
     return json({ date: query.date, status: 'error', message: 'O serviço de pesquisa não conseguiu iniciar o navegador. Tente novamente mais tarde.', offers: [], sources: [] })
   } finally { await browser?.close().catch(() => undefined) }
 }

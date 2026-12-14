@@ -3,11 +3,17 @@ import { oneWayDates } from '../../../server/flights/oneWayRange'
 import { searchOneWayDate } from '../../services/oneWayFlightsService'
 import type { OneWayResponse } from '../../types/oneWayFlights'
 import { isPriceInRange, parsePriceRange, type PriceRange } from '../../utils/priceRange'
+import { z } from 'zod'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const defaultDeparture = () => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
 const label = (date: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00Z`))
 const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100)
+const monitorStatusSchema = z.object({
+  enabled: z.boolean(),
+  running: z.boolean(),
+  lastRun: z.object({ completedAt: z.iso.datetime().optional(), status: z.string().optional() }).passthrough().nullable(),
+})
 
 export function OneWaySearch() {
   const [origin, setOrigin] = useState('')
@@ -22,8 +28,44 @@ export function OneWaySearch() {
   const [loading, setLoading] = useState(false)
   const [cancelled, setCancelled] = useState(false)
   const [error, setError] = useState('')
+  const [monitorMessage, setMonitorMessage] = useState('')
+  const [monitorStatus, setMonitorStatus] = useState<{ enabled: boolean; running: boolean; lastRun: { completedAt?: string; status?: string } | null } | null>(null)
   const controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [])
+
+  async function refreshMonitor() {
+    try {
+      const response = await fetch('/api/flight-monitor')
+      if (response.ok) {
+        const parsed = monitorStatusSchema.safeParse(await response.json() as unknown)
+        if (parsed.success) setMonitorStatus(parsed.data)
+      }
+    } catch { /* Monitor disponível apenas no servidor local. */ }
+  }
+  useEffect(() => {
+    let active = true
+    const load = () => { void fetch('/api/flight-monitor').then(async response => {
+      if (response.ok) {
+        const parsed = monitorStatusSchema.safeParse(await response.json() as unknown)
+        if (active && parsed.success) setMonitorStatus(parsed.data)
+      }
+    }).catch(() => undefined) }
+    load()
+    const timer = window.setInterval(load, 15000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [])
+
+  async function monitorAction(action: 'activate' | 'run' | 'stop') {
+    try {
+      if (action === 'activate') oneWayDates(start, end, today())
+      const response = await fetch('/api/flight-monitor', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action, config: { origin, destination, startDate: start, endDate: end } }) })
+      const body = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(body.error ?? 'Não foi possível controlar o monitor.')
+      setMonitorMessage(action === 'activate' ? 'Monitoramento ativado.' : action === 'run' ? 'Execução solicitada.' : 'Monitoramento parado.')
+      await refreshMonitor()
+    } catch (reason) { setMonitorMessage(reason instanceof Error ? reason.message : 'Monitor indisponível.') }
+  }
 
   function applyPriceFilter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -79,6 +121,13 @@ export function OneWaySearch() {
       {loading && <button type="button" className="button secondary" onClick={() => { controller.current?.abort(); setCancelled(true); setLoading(false) }}>Cancelar</button>}
       <p className="flight-search-caption">Você pode buscar de 1 até 31 dias por vez (31 é o máximo), incluindo as duas datas · 1 adulto · classe econômica</p>
     </form>
+    <div className="flight-monitor" aria-label="Monitoramento automático">
+      <button type="button" className="button secondary" onClick={() => { void monitorAction('activate') }}>Ativar monitoramento</button>{' '}
+      <button type="button" className="button secondary" onClick={() => { void monitorAction('run') }}>Executar agora</button>{' '}
+      <button type="button" className="button secondary" onClick={() => { void monitorAction('stop') }}>Parar monitoramento</button>
+      <p className="flight-search-caption">{monitorStatus ? `${monitorStatus.enabled ? 'Agendamento ativo' : 'Agendamento inativo'}${monitorStatus.running ? ' · pesquisa em andamento' : ''} · Última execução: ${monitorStatus.lastRun?.completedAt ? new Date(monitorStatus.lastRun.completedAt).toLocaleString('pt-BR') : 'nenhuma registrada'}` : 'Monitor disponível no servidor local Ubuntu.'}</p>
+      {monitorMessage && <p role="status">{monitorMessage}</p>}
+    </div>
     {error && <p role="alert" className="error-message">{error}</p>}
     {total > 0 && <div className="flight-results" aria-live="polite">
       <h3>{loading ? 'Pesquisa em andamento' : cancelled ? 'Pesquisa cancelada' : 'Resultados encontrados'}{!loading && hasPriceFilter && ` · ${money(priceRange.minimumCents ?? 0)} a ${priceRange.maximumCents === null ? 'sem limite máximo' : money(priceRange.maximumCents)}`}</h3>

@@ -17,3 +17,9 @@ test-results/
 *.mjs
 .DS_Store
 Thumbs.db
+
+# Monitor local (configuração e credenciais privadas)
+config/flight-monitor.json
+config/flight-monitor.env
+config/flight-monitor-status.json
+config/flight-monitor.lock
